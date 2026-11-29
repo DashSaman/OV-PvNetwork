@@ -72,7 +72,7 @@ Before implementation, record the task and target release here **and commit/push
 
 ### Active release ledger
 
-- `v1.0.65` — [~] VERIFIED_SCOPED_PRODUCTION / PUBLIC_QA_IN_PROGRESS — `PVN-1050`: Router profile helper deployed on an optional TCP ingress. Actual RouterOS import, authentication and internet egress passed. Four ordinary profiles matched byte-for-byte. [Operational evidence](docs/PRODUCTION-v1.0.65.md).
+- `v1.0.65` — [x] VERIFIED_SCOPED_HELPER_AND_PUBLIC_QA — `PVN-1050`: Router profile helper deployed on an optional TCP ingress. Actual RouterOS import, authentication and internet egress passed. Four ordinary profiles matched byte-for-byte. [Operational evidence](docs/PRODUCTION-v1.0.65.md).
 
 - `v1.0.63` — [x] VERIFIED_PRODUCTION — `PVN-1048`: Bulk account handling, subscription eligibility and the logo are deployed. Exact public candidate, push/PR CI, six public installation checks, isolated restore of 33 PostgreSQL tables, local/public verification and process/profile comparisons passed. [Operational evidence](docs/PRODUCTION-v1.0.63.md).
 - `v1.0.64` — [x] VERIFIED_PRODUCTION — `PVN-1049`: Scoped per-node OpenVPN controls are deployed. Exact public candidate, push/PR CI, six public installation checks, isolated restore of 33 PostgreSQL tables, and four outside-in connections passed. Applied and cleared each current default without changing the effective outbound. [Operational evidence](docs/PRODUCTION-v1.0.64.md).

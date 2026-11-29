@@ -18,3 +18,5 @@ Source `bff6a3c2142a31dd8a24cffd675ef3e35b8fe299` was used for the helper-only r
 - چهار پروفایل موجود یکسان بودند. پردازه‌های اصلی و قوانین و مسیرهای قبلی نیز با وضعیت ثبت‌شده تطبیق داشتند. نسخهٔ پشتیبان پایگاه داده با بازیابی آزمایشی ۳۳ جدول بررسی شد. [مقایسهٔ مسیرها](OPENVPN-CARRIER-CHECK-2026-11-29.md).
 
 The exact push and pull-request CI suites passed. [Immutable release](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.65).
+
+The exact push and pull-request CI suites passed. Public amd64 and arm64 installation checks passed all six guests. [Immutable release](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.65).
