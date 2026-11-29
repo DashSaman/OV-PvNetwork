@@ -1,0 +1,37 @@
+.pvn-tunnel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+
+.pvn-tunnel-route {
+  border: 1px solid var(--border-color, currentColor);
+  border-radius: .75rem;
+  padding: .85rem;
+  min-width: 0;
+}
+
+.pvn-tunnel-route h4 {
+  margin: 0;
+}
+
+.pvn-tunnel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.pvn-tunnel-switch {
+  display: grid;
+  gap: .5rem;
+  margin-block-start: .75rem;
+}
+
+.pvn-tunnel-switch select {
+  width: 100%;
+  min-width: 0;
+}
+
+.pvn-tunnel-route :is(select, button) {
+  min-height: 44px;
+}

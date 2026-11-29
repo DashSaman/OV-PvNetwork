@@ -15,6 +15,7 @@ from .mirza import router as mirza_router
 from .mirza_nodes import router as mirza_nodes_router
 from .domain_activity import router as domain_activity_router
 from .bandwidth import router as bandwidth_router
+from .tunnel_controls import router as tunnel_controls_router
 
 all_routers = [
     backups_router,
@@ -34,4 +35,5 @@ all_routers = [
     mirza_nodes_router,
     domain_activity_router,
     bandwidth_router,
+    tunnel_controls_router,
 ]

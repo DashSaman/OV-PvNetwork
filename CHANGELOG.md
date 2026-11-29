@@ -1,3 +1,7 @@
+## v1.0.64 candidate — PVN-1049
+
+- Add OpenVPN route status, outside-in connection checks and runtime selection with a live-session guard. [English notes](docs/RELEASE-NOTES-v1.0.64.md) · [یادداشت فارسی](docs/RELEASE-NOTES-v1.0.64.fa.md).
+
 ## v1.0.63 candidate — PVN-1048
 
 - Fix bulk user status and usage baseline handling. Stage and verify destination OpenVPN profiles before transfer or rebalance and defer moves with a live session at the source.
