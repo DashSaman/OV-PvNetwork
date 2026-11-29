@@ -475,7 +475,7 @@ for line in lines:
         continue
     kept.append(line)
 prefix=[
-    f'proto {"tcp-client" if protocol=="tcp" else "udp"}',
+    f'proto {protocol}',
     f'remote {remote_host} {port}',
     'auth SHA256',
     'cipher AES-256-CBC',

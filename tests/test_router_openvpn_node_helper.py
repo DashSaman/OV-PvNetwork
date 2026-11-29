@@ -78,6 +78,8 @@ class RouterOpenVpnNodeHelperTests(unittest.TestCase):
             endpoint.write_text('router.example.invalid\n', encoding='utf-8')
             profile = export()
             self.assertIn('remote router.example.invalid 21195\n', profile)
+            self.assertIn('proto tcp\n', profile)
+            self.assertNotIn('proto tcp-client\n', profile)
             self.assertIn('auth-user-pass\n', profile)
             self.assertEqual(normal.read_bytes(), original)
             endpoint.write_text('router.example.invalid\nproto udp\n', encoding='utf-8')

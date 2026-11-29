@@ -1,5 +1,5 @@
 # PVN-1050 validation
 
-The default Router export took its host from the existing certificate-only profile, which can point to a separate subscription ingress. The isolated test first reproduced that mismatch, then verified the configured destination, validated the default fallback, rejected multiline overrides and compared the ordinary profile byte-for-byte. Twenty-one focused Linux helper, route, readiness and credential tests passed.
+The default Router export took its host from the existing certificate-only profile, which can point to a separate subscription ingress. RouterOS 7.23.2 also rejected the old `tcp-client` protocol spelling during import. The isolated tests reproduced both issues, then checked the configured destination, the RouterOS TCP spelling, the default fallback, rejection of multiline overrides, and preservation of the ordinary profile byte-for-byte.
 
 Private endpoint values, customer identifiers and live profile material stay outside source control. Public artifact and production results are recorded separately.
