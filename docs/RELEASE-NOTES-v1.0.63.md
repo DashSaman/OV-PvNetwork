@@ -5,5 +5,6 @@
 - Expired, disabled, and quota-exhausted accounts retain their subscription page and its URL. OpenVPN downloads resume at the same URL after eligibility is restored. Eligible profiles keep their existing endpoint, protocol, certificate and port.
 - The Operations Center shows completed and incomplete accounts separately. Review incomplete rows before retrying a batch.
 - The subscription page serves the existing logo through a dedicated same-origin image endpoint. It can render when the reverse proxy cannot read the private release directory directly.
+- The node-agent lock uses OpenTelemetry API 1.45.2, the fixed version reported by the release dependency audit.
 
 The focused Linux regression run uses SQLite with synthetic users and stub node clients. Deployment and release gates are recorded in the active task ledger.
