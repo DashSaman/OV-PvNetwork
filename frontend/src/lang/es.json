@@ -1,4 +1,5 @@
 {
+  "accountOperationResults": "{{completed}} completados · {{failed}} requieren revisión",
   "activeAndInactive": "Active & Inactive",
   "activeUsers": "Usuarios activos",
   "addNewAdmin": "Añadir administrador",

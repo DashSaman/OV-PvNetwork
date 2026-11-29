@@ -3,6 +3,7 @@ import os
 import unittest
 from datetime import date, timedelta
 from html.parser import HTMLParser
+from pathlib import Path
 from unittest.mock import patch
 
 os.environ.setdefault('ADMIN_USERNAME', 'ci-admin')
@@ -85,7 +86,9 @@ class SubscriptionRouteContractTests(unittest.TestCase):
         self.assertFalse(any('/download/synthetic-sub-user/' in x for x in links))
 
     def test_logo_is_available_without_an_account_or_dashboard_path(self):
-        from backend.app import api
+        assets = Path(__file__).resolve().parents[1] / 'frontend/public'
+        with patch.dict(os.environ, {'PVNETWORK_FRONTEND_DIST': str(assets)}):
+            from backend.app import api
 
         response = self.client.get(self.path)
         self.assertTrue('src="/sub-assets/brand.webp"' in response.text, 'subscription logo must use the same-origin asset route')

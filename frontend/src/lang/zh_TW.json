@@ -1,4 +1,5 @@
 {
+  "accountOperationResults": "已完成 {{completed}} 項 · {{failed}} 項需要檢查",
   "activeAndInactive": "Active & Inactive",
   "activeUsers": "啟用使用者",
   "addNewAdmin": "新增管理員",

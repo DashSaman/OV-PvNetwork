@@ -1,4 +1,5 @@
 {
+  "accountOperationResults": "Завершено: {{completed}} · Потребують уваги: {{failed}}",
   "activeAndInactive": "Active & Inactive",
   "activeUsers": "Активні користувачі",
   "addNewAdmin": "Додати адміністратора",

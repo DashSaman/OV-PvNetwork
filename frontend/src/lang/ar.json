@@ -1,4 +1,5 @@
 {
+  "accountOperationResults": "اكتمل {{completed}} · يحتاج {{failed}} إلى مراجعة",
   "activeAndInactive": "Active & Inactive",
   "activeUsers": "المستخدمون النشطون",
   "addNewAdmin": "إضافة مسؤول",

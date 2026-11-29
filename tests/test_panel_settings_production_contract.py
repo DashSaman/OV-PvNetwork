@@ -13,12 +13,12 @@ os.environ.setdefault("JWT_SECRET_KEY", "ci-jwt-secret-key-not-production-32char
 from backend import panel_runtime_settings as runtime
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_VERSION = "1.0.62"
+EXPECTED_VERSION = (ROOT / "VERSION").read_text().strip()
 
 
 class PanelSettingsProductionContractTests(unittest.TestCase):
     def test_release_version_is_consistent(self):
-        self.assertEqual((ROOT / "VERSION").read_text().strip(), EXPECTED_VERSION)
+        self.assertRegex(EXPECTED_VERSION, r"^\d+\.\d+\.\d+$")
         self.assertIn(f'__version__ = "{EXPECTED_VERSION}"', (ROOT / "backend/version.py").read_text())
         self.assertEqual(json.loads((ROOT / "frontend/package.json").read_text())["version"], EXPECTED_VERSION)
         self.assertEqual(json.loads((ROOT / "manifest.json").read_text())["version"], EXPECTED_VERSION)
@@ -71,9 +71,9 @@ class PanelSettingsProductionContractTests(unittest.TestCase):
             for needle in ["1.0.12", "pvn-032", "19002", "300", "openvpn", "node"]:
                 self.assertIn(needle, text)
 
-    def test_public_release_metadata_points_to_v1016_asset(self):
+    def test_public_release_metadata_points_to_current_version_asset(self):
         manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(manifest.get("release_asset"), "pvnetwork-panel-v1.0.62.tar.gz")
+        self.assertEqual(manifest.get("release_asset"), f"pvnetwork-panel-v{EXPECTED_VERSION}.tar.gz")
 
 
 if __name__ == "__main__":

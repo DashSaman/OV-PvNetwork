@@ -1,4 +1,5 @@
 {
+  "accountOperationResults": "{{completed}} 件が完了 · {{failed}} 件は要確認",
   "activeAndInactive": "Active & Inactive",
   "activeUsers": "有効ユーザー",
   "addNewAdmin": "管理者を追加",

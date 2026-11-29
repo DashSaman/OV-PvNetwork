@@ -1,4 +1,5 @@
 {
+  "accountOperationResults": "{{completed}} tamamlandı · {{failed}} işlem inceleme gerektiriyor",
   "activeAndInactive": "Active & Inactive",
   "activeUsers": "Aktif Kullanıcılar",
   "addNewAdmin": "Yönetici Ekle",

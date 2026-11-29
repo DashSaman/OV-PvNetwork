@@ -1,4 +1,5 @@
 {
+  "accountOperationResults": "{{completed}} selesai · {{failed}} perlu ditinjau",
   "activeAndInactive": "Active & Inactive",
   "activeUsers": "Pengguna aktif",
   "addNewAdmin": "Tambah admin",
