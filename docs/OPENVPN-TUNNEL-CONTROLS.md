@@ -33,3 +33,5 @@ The panel configuration defaults to `/etc/pvnetwork/tunnels.json`. To use anothe
 ```
 
 Before enabling new routes, verify the configured node ID against the public profile destination and check every route from the observer. Runtime changes apply to subsequent route selections. The empty-session check is a fresh observation. An incoming connection can still race the check, so changes belong in an idle window.
+
+For UDP monitoring profiles, set `explicit-exit-notify 1` so the server can release probe sessions promptly. The status file may take one update interval to reflect the disconnect. [OpenVPN 2.6 manual](https://openvpn.net/community-docs/community-articles/openvpn-2-6-manual/)

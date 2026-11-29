@@ -4,4 +4,4 @@
 - The release candidate uses a public, same-origin backend image endpoint and retains the original logo bytes. Its regression exercises rendered HTML and requests the WebP without a subscription or administrator session.
 - The account regression suite uses a synthetic database and stubbed node requests. It exercises canonical node identities, usage baselining, the verified-destination gate, the active-session guard, and renewed download access at the same subscription URL.
 
-The image mapping is deployed. Full application rollout and its production acceptance checks are pending.
+The application release is deployed. [Production verification](PRODUCTION-v1.0.63.md).
