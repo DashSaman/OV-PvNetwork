@@ -1,6 +1,7 @@
 import { t } from "../i18n";
 import { useEffect, useMemo, useState } from 'react';
 import apiClient from '../services/api';
+import OpenVpnTunnelControls from '../components/OpenVpnTunnelControls';
 const gb = value => `${(Number(value || 0) / 1073741824).toFixed(2)} GB`;
 function UsageChart({
   rows
@@ -178,6 +179,8 @@ export default function OperationsCenter() {
           {t('retry', 'Refresh')}
         </button>
       </div>
+
+      <OpenVpnTunnelControls />
 
       {error && <div className="monitor-form">
         <p className="error-message" role="alert">{error}</p>
