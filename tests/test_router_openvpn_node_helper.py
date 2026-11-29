@@ -58,6 +58,33 @@ class RouterOpenVpnNodeHelperTests(unittest.TestCase):
             credential_file = root / "etc/pvnetwork/router-openvpn/credentials.tsv"
             self.assertEqual(credential_file.stat().st_mode & 0o777, 0o600)
 
+    def test_optional_router_host_does_not_rewrite_regular_profile(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            self._prepare(root)
+            env = self._env(root)
+            subprocess.run([str(SCRIPT), 'enable', '--port', '21195'], env=env, check=True, capture_output=True)
+            original = b'client\nproto udp\nremote regular.example.invalid 1194\ndev tun\n'
+            normal = root / 'root/demo-Finland.ovpn'
+            normal.write_bytes(original)
+            command = [str(SCRIPT), 'profile', '--cn', 'demo-Finland']
+
+            def export():
+                result = subprocess.run(command, env=env, check=True, text=True, capture_output=True)
+                return Path(result.stdout.strip()).read_text(encoding='utf-8')
+
+            self.assertIn('remote regular.example.invalid 21195\n', export())
+            endpoint = Path(env['PVNETWORK_ROUTER_STATE_DIR']) / 'public-host'
+            endpoint.write_text('router.example.invalid\n', encoding='utf-8')
+            profile = export()
+            self.assertIn('remote router.example.invalid 21195\n', profile)
+            self.assertIn('auth-user-pass\n', profile)
+            self.assertEqual(normal.read_bytes(), original)
+            endpoint.write_text('router.example.invalid\nproto udp\n', encoding='utf-8')
+            invalid = subprocess.run(command, env=env, text=True, capture_output=True)
+            self.assertNotEqual(invalid.returncode, 0)
+            self.assertIn('ROUTER_PUBLIC_HOST_INVALID', invalid.stderr)
+
     def test_preflight_rejects_occupied_port_without_writes(self):
         with tempfile.TemporaryDirectory() as td, socket.socket() as sock:
             root = Path(td)

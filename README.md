@@ -1,5 +1,7 @@
 # PVNetwork
 
+**v1.0.65 candidate** adds an optional public endpoint for Router/MikroTik profiles. [Release notes](docs/RELEASE-NOTES-v1.0.65.md)
+
 **v1.0.64 candidate** brings OpenVPN tunnel status, connection tests and scoped route selection into the Operations Center. [Release notes](docs/RELEASE-NOTES-v1.0.64.md)
 
 **v1.0.63 candidate** improves bulk operations and subscription download eligibility, verifies the destination profile before moving an account, and restores the subscription logo on locked-down deployments. [Release notes](docs/RELEASE-NOTES-v1.0.63.md)
