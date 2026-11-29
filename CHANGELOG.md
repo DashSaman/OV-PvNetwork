@@ -1,3 +1,10 @@
+## v1.0.63 candidate — PVN-1048
+
+- Fix bulk user status and usage baseline handling. Stage and verify destination OpenVPN profiles before transfer or rebalance and defer moves with a live session at the source.
+- Stop OpenVPN profile issuance for ineligible subscriptions while keeping the existing subscription URL and valid account profiles.
+- Restore the subscription logo with a same-origin image endpoint.
+- Show per-account results in the Operations Center. [English notes](docs/RELEASE-NOTES-v1.0.63.md) · [یادداشت فارسی](docs/RELEASE-NOTES-v1.0.63.fa.md).
+
 ## v1.0.62 verified scoped helper and public QA — PVN-1047
 
 - Apply administrator retention in the real native timer/CLI backup path, preserving pins/recovery references and at least three intact verified checkpoints; zero keeps pruning disabled.

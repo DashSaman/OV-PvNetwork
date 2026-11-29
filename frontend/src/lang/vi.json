@@ -1,4 +1,5 @@
 {
+  "accountOperationResults": "{{completed}} đã hoàn tất · {{failed}} cần xem lại",
   "activeAndInactive": "Active & Inactive",
   "activeUsers": "Người dùng hoạt động",
   "addNewAdmin": "Thêm quản trị viên",

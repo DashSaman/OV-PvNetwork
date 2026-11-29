@@ -1,4 +1,5 @@
 {
+  "accountOperationResults": "{{completed}} completed · {{failed}} need attention",
   "activeAndInactive": "Active & Inactive",
   "activeUsers": "Active Users",
   "addNewAdmin": "Add New Admin",

@@ -45,6 +45,7 @@ frontend_build_path = os.getenv(
     "PVNETWORK_FRONTEND_DIST",
     os.path.join(os.path.dirname(__file__), "..", "frontend", "dist"),
 )
+subscription_assets_path = os.path.join(frontend_build_path, "..", "sub_clients")
 
 # PVN-1009: the subscription-page QR library is served by the backend with a
 # correct JavaScript MIME type. The nginx /sub-clients/ location overrides its
@@ -52,9 +53,18 @@ frontend_build_path = os.getenv(
 # browsers refuse to execute under nosniff.
 api.mount(
     "/sub-assets/qr",
-    StaticFiles(directory=os.path.join(frontend_build_path, "..", "sub_clients", "qr")),
+    StaticFiles(directory=os.path.join(subscription_assets_path, "qr")),
     name="subscription-qr-assets",
 )
+
+
+@api.api_route("/sub-assets/brand.webp", methods=["GET", "HEAD"], include_in_schema=False)
+async def subscription_brand_image():
+    return FileResponse(
+        os.path.join(subscription_assets_path, "private-network.webp"),
+        media_type="image/webp",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
 
 api.mount(
     f"/{config.URLPATH}/assets",

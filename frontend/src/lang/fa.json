@@ -1,4 +1,5 @@
 {
+  "accountOperationResults": "{{completed}} انجام شد · {{failed}} نیاز به بررسی دارد",
   "activeAndInactive": "کاربران فعال و غیرفعال",
   "activeUsers": "کاربران فعال",
   "addNewAdmin": "افزودن ادمین جدید",

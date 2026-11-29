@@ -51,6 +51,7 @@ export default function OperationsCenter() {
   const [history, setHistory] = useState([]);
   const [rebalance, setRebalance] = useState(null);
   const [message, setMessage] = useState('');
+  const [accountResult, setAccountResult] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -88,12 +89,15 @@ export default function OperationsCenter() {
     setBusy(true);
     setError('');
     setMessage('');
+    setAccountResult(null);
     try {
       const response = await request();
-      setMessage(
-        response.data.msg ||
-        JSON.stringify(response.data.data || {})
-      );
+      const result = response.data.data;
+      if (Array.isArray(result?.completed) && Array.isArray(result?.failed)) {
+        setAccountResult(result);
+      } else {
+        setMessage(response.data.msg || '');
+      }
       return response;
     } catch (exception) {
       setError(errorText(exception));
@@ -212,7 +216,13 @@ export default function OperationsCenter() {
       }}>
             {JSON.stringify(rebalance, null, 2)}
           </pre>}
-        <p>{message}</p>
+        {message && <p role="status">{message}</p>}
+        {accountResult && <div role="status">
+          <p>{t('accountOperationResults', { completed: accountResult.completed.length, failed: accountResult.failed.length })}</p>
+          {accountResult.failed.length > 0 && <ul style={{ overflowWrap: 'anywhere' }}>
+            {accountResult.failed.map(item => <li key={item.uuid} dir="auto"><bdi>{item.uuid}</bdi> · {item.error}</li>)}
+          </ul>}
+        </div>}
       </div>
 
       <div className="monitor-form">

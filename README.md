@@ -1,5 +1,7 @@
 # PVNetwork
 
+**v1.0.63 candidate** improves bulk operations and subscription download eligibility, verifies the destination profile before moving an account, and restores the subscription logo on locked-down deployments. [Release notes](docs/RELEASE-NOTES-v1.0.63.md)
+
 **Current operations — PVN-1047:** [QA62 and the scoped helper deployment are verified](docs/PRODUCTION-v1.0.62.md). Native scheduled retention and stale rehearsal recovery are corrected; two real installed-entrypoint backups, customer/configuration/service preservation, exact-source CI and six public x86/ARM fresh/repeat guests pass. Scoped cleanup reclaimed about7GB on the panel host and lossless log compression about0.69GB on a node. The application remains60 after the earlier protective61 rollback; no full62 rollout or Stable promotion. Supported Stable remains37.
 
 [فارسی](README.fa.md) · [Illustrated guide](docs/UI-GUIDE.md) · [Installation](docs/INSTALLATION.md) · [CLI](docs/CLI.md)
