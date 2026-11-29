@@ -1,7 +1,7 @@
 """Exercise the actual subscription route against the locked template API."""
 import os
 import unittest
-from datetime import date
+from datetime import date, timedelta
 from html.parser import HTMLParser
 from unittest.mock import patch
 
@@ -9,7 +9,7 @@ os.environ.setdefault('ADMIN_USERNAME', 'ci-admin')
 os.environ.setdefault('ADMIN_PASSWORD_HASH', '$2b$12$abcdefghijklmnopqrstuu1234567890123456789012')
 os.environ.setdefault('JWT_SECRET_KEY', 'ci-subscription-contract-secret-over-32-characters')
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -84,6 +84,17 @@ class SubscriptionRouteContractTests(unittest.TestCase):
             links = self.assert_rendered(self.client.get(self.path))
         self.assertFalse(any('/download/synthetic-sub-user/' in x for x in links))
 
+    def test_logo_is_available_without_an_account_or_dashboard_path(self):
+        from backend.app import api
+
+        response = self.client.get(self.path)
+        self.assertTrue('src="/sub-assets/brand.webp"' in response.text, 'subscription logo must use the same-origin asset route')
+        image = AsgiClient(api).get('/sub-assets/brand.webp')
+        self.assertEqual(image.status_code, 200)
+        self.assertEqual(image.headers['content-type'], 'image/webp')
+        self.assertTrue(image.content.startswith(b'RIFF'))
+        self.assertEqual(image.content[8:12], b'WEBP')
+
     def test_unavailable_assigned_node_renders_without_download(self):
         self.add_node()
         with patch.object(sub.NodeRequests, 'get_node_info', side_effect=TimeoutError('Synthetic unavailable node')):
@@ -113,3 +124,38 @@ class SubscriptionRouteContractTests(unittest.TestCase):
             response = self.client.get(sub.router.prefix + '/download/synthetic-sub-user/Unassigned')
         self.assertEqual(response.status_code, 404)
         self.assertNotIn('synthetic-node-api-secret', response.text)
+
+    def test_ineligible_account_keeps_subscription_page_but_cannot_fetch_a_config(self):
+        self.add_node()
+        cases = (
+            {'expiry_date': date.today() - timedelta(days=1), 'is_active': True, 'used': 100},
+            {'expiry_date': date.today(), 'is_active': False, 'used': 100},
+            {'expiry_date': date.today(), 'is_active': True, 'used': 10000},
+        )
+        path = sub.router.prefix + '/download/synthetic-sub-user/DemoNode'
+        for fields in cases:
+            with self.subTest(fields=fields), self.Session() as db:
+                db.query(User).update(fields)
+                db.commit()
+                with patch.object(sub.NodeRequests, 'get_node_info', return_value={'status': 'running'}), \
+                     patch.object(sub, 'download_ovpn_client_from_node', return_value=Response('profile')) as issue:
+                    self.assertEqual(self.client.get(path).status_code, 403)
+                    issue.assert_not_called()
+                    links = self.assert_rendered(self.client.get(self.path))
+                    self.assertFalse(any('/download/synthetic-sub-user/' in x for x in links))
+
+    def test_renewal_restores_download_at_the_same_url_including_expiry_day(self):
+        self.add_node()
+        path = sub.router.prefix + '/download/synthetic-sub-user/DemoNode'
+        with self.Session() as db:
+            db.query(User).update({'expiry_date': date.today() - timedelta(days=1)})
+            db.commit()
+        with patch.object(sub, 'download_ovpn_client_from_node', return_value=Response('remote vpn.example.invalid 21194\nproto udp')):
+            before = self.client.get(path)
+            self.assertEqual(before.status_code, 403)
+            with self.Session() as db:
+                db.query(User).update({'expiry_date': date.today()})
+                db.commit()
+            after = self.client.get(path)
+        self.assertEqual(after.status_code, 200)
+        self.assertEqual(after.text, 'remote vpn.example.invalid 21194\nproto udp')

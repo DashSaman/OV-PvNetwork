@@ -166,7 +166,7 @@ wheels = [
 
 [[package]]
 name = "pvnetwork-node"
-version = "1.0.62"
+version = "1.0.63"
 source = { virtual = "." }
 dependencies = [
     { name = "certifi" },

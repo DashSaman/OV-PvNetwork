@@ -1,5 +1,6 @@
 import time
 import asyncio
+from datetime import date
 from fastapi import (
     APIRouter,
     Depends,
@@ -31,6 +32,15 @@ router = APIRouter(
     prefix=f"/{config.SUBSCRIPTION_PATH}",
     tags=["Subscription"],
 )
+
+
+def _profile_download_allowed(user) -> bool:
+    total = int(user.total or 0)
+    return bool(
+        user.is_active
+        and user.expiry_date >= date.today()
+        and (total == 0 or int(user.used or 0) < total)
+    )
 
 
 # PVNETWORK_SUB_PRIVATE_NETWORK_V3
@@ -284,13 +294,14 @@ async def get_subscription(
         )
     )
 
+    download_allowed = _profile_download_allowed(user)
     ovpn_download_links = {}
     node_health = {}
 
     for item in node_items:
         name = item["name"]
         node_health[name] = item
-        if item["online"]:
+        if item["online"] and download_allowed:
             ovpn_download_links[name] = (
                 f"{request.base_url}"
                 f"{config.SUBSCRIPTION_PATH}"
@@ -304,6 +315,7 @@ async def get_subscription(
             "request": request,
             **user_data,
             "ovpn_download_links": ovpn_download_links,
+            "profile_download_allowed": download_allowed,
             "node_health": node_health,
             "anyconnect": anyconnect,
         },
@@ -339,6 +351,13 @@ async def download_ovpn(
         raise HTTPException(
             status_code=404,
             detail="Node is not assigned to this user",
+        )
+
+    if not _profile_download_allowed(user):
+        raise HTTPException(
+            status_code=403,
+            detail="An active subscription with remaining time and traffic is required",
+            headers={"Cache-Control": "no-store"},
         )
 
     response = await download_ovpn_client_from_node(
