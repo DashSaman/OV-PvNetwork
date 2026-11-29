@@ -1,3 +1,7 @@
+## v1.0.65 candidate — PVN-1050
+
+- Give the isolated Router/OpenVPN profile exporter an optional public host. [English notes](docs/RELEASE-NOTES-v1.0.65.md) · [یادداشت فارسی](docs/RELEASE-NOTES-v1.0.65.fa.md).
+
 ## v1.0.64 candidate — PVN-1049
 
 - Add OpenVPN route status, outside-in connection checks and runtime selection with a live-session guard. [English notes](docs/RELEASE-NOTES-v1.0.64.md) · [یادداشت فارسی](docs/RELEASE-NOTES-v1.0.64.fa.md).

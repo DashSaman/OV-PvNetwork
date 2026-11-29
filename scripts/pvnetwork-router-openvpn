@@ -435,9 +435,9 @@ profile_build() {
   local normal="$HOME_DIR/$CN.ovpn" output="$HOME_DIR/$CN.router.ovpn"
   [[ -s "$normal" ]] || { echo 'NORMAL_PROFILE_MISSING' >&2; return 51; }
   [[ -s "$TA_KEY" ]] || { echo 'ROUTER_TLS_AUTH_MISSING' >&2; return 52; }
-  python3 - "$normal" "$output" "$PORT" "$PROTOCOL" "$TA_KEY" <<'PY'
+  python3 - "$normal" "$output" "$PORT" "$PROTOCOL" "$TA_KEY" "$STATE_DIR/public-host" <<'PY'
 from pathlib import Path
-import os, sys
+import ipaddress, os, re, sys
 normal=Path(sys.argv[1]); output=Path(sys.argv[2])
 port=sys.argv[3]; protocol=sys.argv[4]; ta=Path(sys.argv[5])
 lines=normal.read_text(encoding='utf-8', errors='strict').splitlines()
@@ -447,6 +447,16 @@ for line in lines:
     if len(parts)>=2 and parts[0]=='remote':
         remote_host=parts[1]
         break
+public_host=Path(sys.argv[6])
+if public_host.exists():
+    remote_host=public_host.read_text(encoding='ascii').strip()
+    try:
+        ipaddress.ip_address(remote_host)
+    except ValueError:
+        labels=remote_host.removesuffix('.').split('.')
+        dns_label=r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
+        if len(remote_host)>253 or not all(re.fullmatch(dns_label, label) for label in labels):
+            raise SystemExit('ROUTER_PUBLIC_HOST_INVALID')
 if not remote_host:
     raise SystemExit('NORMAL_PROFILE_REMOTE_MISSING')
 skip_blocks={'<tls-auth>':'</tls-auth>','<tls-crypt>':'</tls-crypt>','<tls-crypt-v2>':'</tls-crypt-v2>'}
@@ -465,7 +475,7 @@ for line in lines:
         continue
     kept.append(line)
 prefix=[
-    f'proto {"tcp-client" if protocol=="tcp" else "udp"}',
+    f'proto {protocol}',
     f'remote {remote_host} {port}',
     'auth SHA256',
     'cipher AES-256-CBC',
