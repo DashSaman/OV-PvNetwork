@@ -2,7 +2,9 @@
 
 [فارسی](UI-GUIDE.fa.md) · [README](../README.md) · [Install](INSTALLATION.md) · [CLI](CLI.md)
 
-This guide follows the current v1.0.54 interface, also used by v1.0.55. Every image is a synthetic Demo capture: English/light and Persian/dark, desktop and phone. Buttons described below can change live state when used on your installation; the screenshots themselves performed no deployments, notifications or customer mutations. Main-admin sections may be hidden from reseller accounts.
+[Illustrated Persian setup and RouterOS workflow](START.fa.md) · [Bulk actions](evidence/pvn-1048-bulk-en.png) · [Tunnel controls](OPENVPN-TUNNEL-CONTROLS.md)
+
+The baseline screenshots use synthetic data from v1.0.54. The links above cover subsequent features. Main-admin controls depend on your account role.
 
 This baseline tour is retained from v1.0.54; the [v57 keyboard/light-dialog guide](ACCESSIBILITY.md) supplies current focus images and accessibility changes.
 

@@ -1,5 +1,21 @@
 # PVNetwork
 
+[آموزش تصویری فارسی از نصب تا اولین اتصال](docs/START.fa.md) · [English](README.md) · [ارتقای پنل موجود](docs/UPDATES.fa.md)
+
+## نصب تک‌خطی روی سرور تازه
+
+این فرمان نسخهٔ آزمایشی **v1.0.65** را در حالت خصوصی نصب می‌کند. نسخهٔ پایدار [v1.0.37](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.37) است. روی سرور تازه با دسترسی sudo و curl اجرا کنید. برای بررسی اولیه، `--preflight` را به انتهای خط اضافه کنید.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s --
+```
+
+پس از نصب، روی رایانهٔ خودتان `ssh -N -L 18443:127.0.0.1:18443 USER@SERVER` را با نام کاربری و آدرس SSH خود اجرا کنید و `http://127.0.0.1:18443/panel/` را باز کنید.
+
+[نصب با دامنه و HTTPS](docs/START.fa.md#public) · [ورود مدیر](docs/START.fa.md#login) · [افزودن نود](docs/START.fa.md#node) · [ساخت کاربر](docs/START.fa.md#user) · [لینک ساب](docs/START.fa.md#sub) · [میکروتیک](docs/START.fa.md#router) · [تست تونل](docs/START.fa.md#tunnels)
+
+![داشبورد فارسی با دادهٔ آزمایشی](docs/images/v1.0.54/fa/desktop/dashboard.png)
+
 **نسخهٔ آزمایشی v1.0.65** تنظیم آدرس مستقل فایل اتصال MikroTik را اضافه می‌کند. [یادداشت انتشار](docs/RELEASE-NOTES-v1.0.65.fa.md)
 
 **نسخهٔ آزمایشی v1.0.64** وضعیت تونل OpenVPN، تست اتصال و انتخاب مسیر هر نود را به مرکز عملیات می‌آورد. [یادداشت انتشار](docs/RELEASE-NOTES-v1.0.64.fa.md)
@@ -46,15 +62,7 @@ PVNetwork پنل مدیریت کاربران OpenVPN، اشتراک‌ها، ن�
 4. پیش از ارائه به مشتری، اتصال واقعی VPN و ثبت مصرف را روی نود آزمایشی خودتان بررسی کنید. سبز بودن پنل یا دانلود فایل به‌تنهایی اتصال تونل را ثابت نمی‌کند.
 5. بکاپ خصوصیِ بررسی‌شده بگیرید و پیش از تغییر نصب موجود، [ارتقا و بازیابی](docs/UPDATES.md) را بخوانید.
 
-فرمان زیر مخصوص **ارزیابی QA روی سرور تازه با assetهای تغییرناپذیر منتشرشده v1.0.62** است. نصب تازه را برای جایگزین کردن پنل موجود اجرا نکنید.
-
-```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.62/install.sh)
-```
-
-Bootstrap نسخه و checksum آرشیو رسمی را کنترل می‌کند، ابزار و build را جدا آماده می‌کند و پیش از فعال‌سازی سلامت را می‌سنجد. Setup Mode پیش‌فرض فقط روی loopback است؛ [راهنمای نصب](docs/INSTALLATION.fa.md) دسترسی SSH و TLS عمومی را توضیح می‌دهد.
-
-برای نصب موجود، از `sudo pvnetwork update v1.0.62 --dry-run --json` و [راهنمای ارتقا/rollback بررسی‌شده](docs/UPDATES.fa.md) شروع کنید. نسخه هدف فقط پس از تأیید asset رسمی و gateهای لازم قابل استفاده است؛ Fresh Install عملیات متفاوتی است.
+برای نصب موجود، از `sudo pvnetwork update v1.0.65 --dry-run --json` و [راهنمای ارتقا/rollback بررسی‌شده](docs/UPDATES.fa.md) شروع کنید. نسخه هدف فقط پس از تأیید asset رسمی و gateهای لازم قابل استفاده است؛ Fresh Install عملیات متفاوتی است.
 
 ## آموزش بخش‌به‌بخش
 

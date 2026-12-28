@@ -1,5 +1,21 @@
 # PVNetwork
 
+[راهنمای تصویری فارسی و نصب تک‌خطی](docs/START.fa.md) · [English installation guide](docs/INSTALLATION.md) · [Updating an existing panel](docs/UPDATES.md)
+
+## One-line install on a fresh server
+
+This installs **v1.0.65 candidate** in private Setup Mode. The supported [stable release is v1.0.37](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.37). Use a fresh supported host with curl and sudo. Append `--preflight` to check the host first.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s --
+```
+
+On your computer, replace the SSH placeholders in `ssh -N -L 18443:127.0.0.1:18443 USER@SERVER`. Keep the session open and visit `http://127.0.0.1:18443/panel/`. For a remote node, use the [public HTTPS setup](docs/INSTALLATION.md#public) on a fresh host.
+
+[Illustrated tour](docs/UI-GUIDE.md) · [Nodes](docs/NODE-INSTALLATION.md) · [Users and subscriptions](docs/UI-GUIDE.md#2-users) · [RouterOS](docs/START.fa.md#router) · [Tunnel controls](docs/OPENVPN-TUNNEL-CONTROLS.md)
+
+![Panel dashboard with synthetic data](docs/images/v1.0.54/en/desktop/dashboard.png)
+
 **v1.0.65 candidate** adds an optional public endpoint for Router/MikroTik profiles. [Release notes](docs/RELEASE-NOTES-v1.0.65.md)
 
 **v1.0.64 candidate** brings OpenVPN tunnel status, connection tests and scoped route selection into the Operations Center. [Release notes](docs/RELEASE-NOTES-v1.0.64.md)
@@ -46,15 +62,7 @@ The baseline tour uses 80 synthetic v1.0.54 captures, also applicable to v1.0.55
 4. Test an actual VPN connection and usage accounting on your test node before serving customers. A green panel or a downloaded profile alone does not prove tunnel connectivity.
 5. Make a verified private backup and read [updates and recovery](docs/UPDATES.md) before changes to an existing installation.
 
-The version-pinned QA command below is for **fresh-server evaluation using the published immutable v1.0.62 assets**. Do not use Fresh Install to replace an existing panel.
-
-```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.62/install.sh)
-```
-
-The bootstrap verifies the official archive checksum and version, stages private tools/builds and verifies health before activation. Default Setup Mode is loopback-only; [the installation guide](docs/INSTALLATION.md) explains SSH forwarding and public TLS.
-
-For an existing installation, start with `sudo pvnetwork update v1.0.62 --dry-run --json` and follow the [verified update/rollback guide](docs/UPDATES.md). Use the target only after its official assets and required gates are verified; Fresh Install is a different operation.
+For an existing installation, start with `sudo pvnetwork update v1.0.65 --dry-run --json` and follow the [verified update/rollback guide](docs/UPDATES.md). Use the target only after its official assets and required gates are verified; Fresh Install is a different operation.
 
 ## Learn each section
 

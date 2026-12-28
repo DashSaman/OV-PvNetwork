@@ -1,6 +1,6 @@
 # نصب PVNetwork
 
-**gate فعلی:** فرمان‌های QA59 زیر مستندِ فایل تغییرناپذیر مستقرشده‌اند؛ تا رفع [PVN-1046](incidents/2026-10-19-dependency-audit-aiohttp.md)، نصب یا ارتقای تازه به59 را انجام ندهید.
+[راهنمای تصویری از نصب تا اتصال](START.fa.md) · فرمان‌ها برای **نسخهٔ آزمایشی v1.0.65** روی سرور تازه‌اند. [شواهد نصب](PRODUCTION-v1.0.65.md) · [نسخهٔ پایدار v1.0.37](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.37)
 
 [English](INSTALLATION.md) · [README](../README.fa.md) · [آموزش تصویری](UI-GUIDE.fa.md)
 
@@ -8,15 +8,21 @@
 
 نصب تازه برای مقصد خالی و واجد شرایط پنل است. وجود `/opt/pvnetwork-panel`، unit/site پنل، دیتابیس غیرخالی یا اشغال پورت لازم یعنی باید مسیر ارتقا/پذیرش بررسی‌شده نصب موجود را دنبال کنید. روی پنل فعال دوباره نصب تازه اجرا نکنید.
 
-کنترل میزبان Ubuntu 22.04/24.04 و Debian 12، معماری x86_64/aarch64، حداقل RAM یک GiB و دیسک آزاد سه GiB را پوشش می‌دهد. نصب Setup Mode نسخهٔ QA59 و bootstrap عمومی هر سه توزیع روی x86_64 و ARM64 واقعی بررسی شده‌اند؛ [شواهد و محدودیت‌ها](VALIDATION-v1.0.59.md) را بخوانید. assetهای ثابت عمومی موجودند؛ ACME واقعی عمومی و شبکهٔ VPS مستقل همچنان آزموده نشده‌اند.
+میزبان‌های پشتیبانی‌شده شامل Ubuntu 22.04 و 24.04 و Debian 12 روی x86_64 و ARM64 هستند. حداقل ۱ گیگابایت رم و ۳ گیگابایت دیسک آزاد لازم است. پیش از نصب، curl و دسترسی sudo را بررسی کنید.
 
 ## ۲. نصب در Setup Mode خصوصی
+
+برای بررسی سرور پیش از نصب، این فرمان را اجرا کنید. پس از دیدن `PASS`، فرمان نصب را بدون گزینهٔ بررسی اجرا کنید.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s -- --preflight
+```
 
 1. با دسترسی root مجاز وارد و پورت‌ها، سرویس‌ها و منابع فعلی را بررسی کنید.
 2. روی مقصد تازه bootstrap پین‌شده را اجرا کنید:
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.59/install.sh)
+curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s --
 ```
 
 3. تا نتیجه نهایی تأییدشده صبر کنید. نسخه، SHA256 و metadata آرشیو رسمی بررسی و ابزار، dependency، دیتابیس، build، سرویس و proxy پیش از فعال‌سازی آماده می‌شوند.
@@ -29,6 +35,7 @@ ssh -L 18443:127.0.0.1:18443 USER@SERVER
 
 6. SSH را باز نگه دارید و در مرورگر محلی `http://127.0.0.1:18443/panel/` را باز کنید. Setup Mode روی loopback است؛ URL عمومی یا controller قابل‌دسترسی نود راه دور نیست.
 
+<a id="public"></a>
 ## ۳. مقصد تازه با HTTPS عمومی
 
 در QA نسخه 1.0.56، lineage جدیدِ نصب‌کننده hook بررسی تنظیمات و reload امن Nginx پس از تمدید موفق دارد؛ lineage قدیمی بازنویسی نمی‌شود. [محدوده و محدودیت ارتقا](RELEASE-NOTES-v1.0.56.fa.md) را بخوانید؛ ACME عمومی همچنان NOT TESTED است.
@@ -37,7 +44,7 @@ ssh -L 18443:127.0.0.1:18443 USER@SERVER
 2. روی مقصد تازه واجد شرایط اجرا کنید:
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.59/install.sh) --domain panel.example.com --email operator@example.com
+curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s -- --domain panel.example.com --email operator@example.com
 ```
 
 3. ابتدا دامنه و ایمیل نمونه را عوض کنید. تا صدور گواهی، سایت HTTP متعلق به پنل فقط challenge را سرو می‌کند و مسیرهای دیگر 503 می‌دهند.
@@ -76,4 +83,4 @@ sudo pvnetwork jobs --json
 
 تکرار دقیق نصب تکمیل‌شده فقط سلامت را بررسی می‌کند و اطلاعات ورود را دوباره نمی‌سازد. سورس متفاوت با همان شماره نسخه رد می‌شود. در قطع نصب تازه، journal خصوصی را بخوانید و فقط برای همان transaction ناموفق متعلق به پنل، bootstrap همان نسخه را با `--recover` تکرار کنید. بازیابی update/settings با `sudo pvnetwork recover --yes --json` پس از بررسی jobs انجام می‌شود؛ این دو زمینه recovery متفاوت‌اند.
 
-journal و تشخیص شکست را حفظ کنید؛ برای اجبار نصب تازه دیتابیس یا پوشه را پاک نکنید. [جزئیات نصب](INSTALLER-CANDIDATE.fa.md)، [کنسول](CLI.fa.md) و [ارتقا/rollback](UPDATES.md) را بخوانید.
+journal و تشخیص شکست را حفظ کنید؛ برای اجبار نصب تازه دیتابیس یا پوشه را پاک نکنید. [جزئیات نصب](INSTALLER-CANDIDATE.fa.md)، [کنسول](CLI.fa.md) و [ارتقا/rollback](UPDATES.fa.md) را بخوانید.
