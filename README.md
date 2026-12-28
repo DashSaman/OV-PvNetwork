@@ -1,15 +1,17 @@
 # PVNetwork
 
+**[v1.0.66 · PVN-1054](docs/RELEASE-NOTES-v1.0.66.md)** The public bootstrap protects the streamed script from package-manager input reads. The installer sets the public ACME directory to 0755 even under a restrictive umask. The exact site root redirects to the configured path after setup or TLS activation. The pre-certificate challenge site still returns 503 outside the challenge path.
+
 **[Step-by-step public HTTPS install with screenshots and an external VPN test (Persian)](docs/LAB-INSTALL.fa.md)** · [HTTPS command and recovery](docs/INSTALLATION.md#public)
 
 [راهنمای تصویری فارسی و نصب تک‌خطی](docs/START.fa.md) · [English installation guide](docs/INSTALLATION.md) · [Updating an existing panel](docs/UPDATES.md)
 
 ## One-line install on a fresh server
 
-This installs **v1.0.65 candidate** in private Setup Mode. The supported [stable release is v1.0.37](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.37). Use a fresh supported host with curl and sudo. Append `--preflight` to check the host first.
+This installs **v1.0.66 candidate** in private Setup Mode. The supported [stable release is v1.0.37](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.37). Use a fresh supported host with curl and sudo. Append `--preflight` to check the host first.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s --
+curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.66/install.sh | sudo bash -s --
 ```
 
 On your computer, replace the SSH placeholders in `ssh -N -L 18443:127.0.0.1:18443 USER@SERVER`. Keep the session open and visit `http://127.0.0.1:18443/panel/`. For a remote node, use the [public HTTPS setup](docs/INSTALLATION.md#public) on a fresh host.

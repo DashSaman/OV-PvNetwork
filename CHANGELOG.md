@@ -1,3 +1,7 @@
+## v1.0.66 candidate — PVN-1054
+
+- Protect a piped bootstrap while installing Python 3, set the ACME webroot mode explicitly and direct the exact site root to the selected panel path. [English](docs/RELEASE-NOTES-v1.0.66.md) · [فارسی](docs/RELEASE-NOTES-v1.0.66.fa.md)
+
 ## v1.0.65 candidate — PVN-1050
 
 - Give the isolated Router/OpenVPN profile exporter an optional public host. [English notes](docs/RELEASE-NOTES-v1.0.65.md) · [یادداشت فارسی](docs/RELEASE-NOTES-v1.0.65.fa.md).

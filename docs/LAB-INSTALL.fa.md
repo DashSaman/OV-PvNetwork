@@ -2,7 +2,7 @@
 
 [آغاز سریع](../README.fa.md) · [نصب خصوصی با SSH](START.fa.md#private) · [راهنمای کار با بخش‌ها](START.fa.md) · [راهنمای افزودن نود](NODE-INSTALLATION.fa.md)
 
-این راهنما دو آزمایش با نسخهٔ آزمایشی **v1.0.65** را ثبت می‌کند. ابتدا روی یک سرور تستی، پنل و نود OpenVPN را در دو محیط جداگانه راه انداختیم. سپس همین دستور اصلاح‌شده را در یک محیط تازهٔ Ubuntu 24.04 روی همان میزبان از صفر تا صدور گواهی عمومی و ورود مدیر آزمایش کردیم. برای نصب روی دو VPS، فرمان هر بخش را روی سرور مربوط به آن اجرا کنید.
+این راهنما برای نصب تازهٔ نسخهٔ آزمایشی **v1.0.66** است. بخش‌های نود و کاربر از آزمایش قبلی گرفته شده‌اند. از یک میزبان تازه و دامنه‌ای که به همان سرور اشاره دارد استفاده کنید.
 
 ## ۱. دامنه را به سرور وصل کنید
 
@@ -18,26 +18,26 @@ sudo ss -ltnp '( sport = :80 or sport = :443 )'
 cat /etc/os-release
 ```
 
-در این آزمایش میزبان اصلی Ubuntu 26.04 داشت. نصب‌کننده هنگام پیش‌بررسی آن را رد کرد. نسخهٔ ۱٫۰٫۶۵ از Ubuntu 22.04 و 24.04 و Debian 12 پشتیبانی می‌کند. ابتدا روی مقصد خالی با `curl`، `sudo` و Bash اجرا کنید. پیش از اجرای دستور، با `command -v curl sudo python3` مطمئن شوید مسیر هر سه ابزار نمایش داده می‌شود. در یک محیط مینیمال فاقد Python 3، فرایند بعد از نصب پیش‌نیازها و قبل از دریافت آرشیو متوقف شد. روی چنین میزبان‌هایی ابتدا `apt-get update` و سپس `apt-get install -y ca-certificates curl sudo python3` را با دسترسی ریشه اجرا کنید.
+برای نصب پنل از Ubuntu 22.04 یا 24.04 یا Debian 12 استفاده کنید. برای دریافت دستور اولیه به `curl` و برای نصب به دسترسی ریشه یا `sudo` نیاز دارید. در صورت نبود Python 3، نصب‌کننده آن را از مخازن توزیع دریافت می‌کند.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s -- --domain panel.example.com --email operator@example.com --preflight
+curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.66/install.sh | sudo bash -s -- --domain panel.example.com --email operator@example.com --preflight
 ```
 
 <a id="https"></a>
 ## ۲. نصب تک‌خطی HTTPS روی سرور تازه
 
-دامنه و ایمیل نمونه را عوض کنید. دستور را یک بار در Bash اجرا کنید. بخش اول پوشهٔ عمومی ACME را با مجوز `0755` می‌سازد تا Nginx بتواند فایل تأیید دامنه را به مرجع صدور گواهی تحویل دهد. بخش دوم نسخهٔ مشخص نصب‌کننده را می‌گیرد و اجرا می‌کند. هنگام آزمایش، هر سه برنامهٔ `curl`، `sudo` و `python3` از قبل روی سیستم موجود بودند.
+دامنه و ایمیل نمونه را عوض کنید. نصب‌کننده پوشهٔ عمومی تأیید دامنه را می‌سازد و دسترسی لازم را به Nginx می‌دهد. دستور را در Bash وارد کنید.
 
 ```bash
-sudo install -d -m 0755 /var/lib/pvnetwork-panel/acme && curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s -- --domain panel.example.com --email operator@example.com
+curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.66/install.sh | sudo bash -s -- --domain panel.example.com --email operator@example.com
 ```
 
-آرشیو باید با `OK` تأیید شود. هنگام ساخت رابط چند دقیقه صبر کنید. در همین اجرا مراحل `health`، `tls` و `complete` پشت سر هم ثبت شدند. نشانی چاپ‌شده کنار `verified panel` را نگه دارید.
+تأیید آرشیو با `OK`، پایان مرحلهٔ `tls` و سپس `complete` را بررسی کنید. نشانی تأییدشدهٔ پنل کنار `verified panel` چاپ می‌شود.
 
-![گزارش اجرای اول روی محیط خالی، از تأیید آرشیو تا پایان نصب](images/lab65/bootstrap.png)
+[گزارش آزمون نسخهٔ قبلی با اصلاح دستی مسیر عمومی](../docs/PRODUCTION-v1.0.65.md)
 
-**نتیجهٔ اجرای تازه** در شروع، پنل، دیتابیس، Nginx، گواهی و فایل وضعیت نصب روی مقصد وجود نداشتند. همان یک فرمان نصب را کامل کرد. هر ۷ درخواست تأیید دامنه در لاگ Nginx پاسخ `200` گرفت. تعداد پاسخ‌های `403` صفر بود. در این اجرا نیازی به `--recover` یا تغییر دستی مجوزهای بعد از نصب نبود. دو تصویر خروجی ترمینال از روی گزارش‌های واقعی همین اجرا با نام دامنهٔ نمونه بازآرایی شده‌اند.
+اگر نصب تازه کامل شد، به مرحلهٔ ۳ بروید. بخش بازیابی به نصب‌های نیمه‌کاره مربوط است.
 
 <a id="recover"></a>
 ### عیب‌یابی اختیاری برای نصب‌های قدیمی دچار خطای ۴۰۳
@@ -66,7 +66,7 @@ sudo pvnetwork doctor --json
 sudo pvnetwork database check --json
 ```
 
-![نتیجهٔ هفت درخواست چالش، سلامت پنل و پایگاه داده](images/lab65/verified.png)
+[نمونهٔ سلامت نسخهٔ ۱٫۰٫۶۵](images/lab65/verified.png)
 
 ## ۴. وارد حساب مدیر شوید
 
@@ -77,7 +77,7 @@ sudo stat -c '%a %U' /etc/pvnetwork-panel/initial-credentials.txt
 sudo cat /etc/pvnetwork-panel/initial-credentials.txt
 ```
 
-ورود را روی مسیر `/panel/login` در مرورگر دسکتاپ و موبایل بررسی کردیم. در نصب پیش‌فرض، مسیر ریشهٔ دامنه پاسخ ۴۰۴ می‌دهد. اگر می‌خواهید آدرس اصلی هم به پنل برسد، در بلوک HTTPS همان سایت یک مسیر دقیق `location = / { absolute_redirect off; return 302 /panel/; }` اضافه کنید. برای مسیر سفارشی، مقدار مقصد را با مسیر خودتان تطبیق دهید و قبل از reload، `sudo nginx -t` را اجرا کنید. با مسیر پیش‌فرض، لینک مستقیم ورود `https://panel.example.com/panel/login` است. در اولین ورود، اگر هنوز ورود دومرحله‌ای فعال نشده است، فیلد کد را خالی بگذارید.
+نشانی اصلی دامنه را باز کنید. Nginx شما را به مسیر پنل تنظیم‌شده هدایت می‌کند. مسیر مستقیم ورود پیش‌فرض `https://panel.example.com/panel/login` است.
 
 ![فرم واقعی ورود مدیر به پنل تازه](images/lab65/login.png)
 
@@ -119,7 +119,7 @@ sudo cat /etc/pvnetwork-panel/initial-credentials.txt
 
 در OpenVPN Connect، گزینهٔ **Import Profile → File** را بزنید، فایل `.ovpn` را وارد و اتصال را فعال کنید. در مانیتورینگ پنل حضور کاربر را ببینید. برای اتصال MikroTik با رمز، [راهنمای جداگانهٔ روتر](START.fa.md#router) را دنبال کنید.
 
-## ۷. نتیجهٔ آزمون واقعی
+## ۷. نتایج تاریخی نسخهٔ ۱٫۰٫۶۵
 
 | مرحله | نتیجهٔ این اجرا |
 |---|---|

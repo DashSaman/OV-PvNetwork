@@ -14,7 +14,7 @@
 | تحویل اتصال به مشتری | [ساب و فایل معمولی](#sub) · [MikroTik](#router) |
 | مدیریت سرویس و رفع خطا | [تمدید و گروه‌ها](#bulk) · [تونل‌ها](#tunnels) · [پشتیبان و عیب‌یابی](#ops) |
 
-نمونه‌ها مربوط به نسخهٔ آزمایشی [v1.0.65](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.65) هستند. [نسخهٔ پایدار v1.0.37](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.37) نصب‌کنندهٔ قدیمی خودش را دارد. تصاویر پنل با دادهٔ نمایشی گرفته شده‌اند. برای صفحات مشترک از آرشیو فارسی ۱٫۰٫۵۴ استفاده شده و تصاویر عملیات گروهی، تونل‌ها و روتر مربوط به نسخه‌های جدیدترند.
+نمونه‌ها مربوط به نسخهٔ آزمایشی [v1.0.66](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.66) هستند. [نسخهٔ پایدار v1.0.37](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.37) نصب‌کنندهٔ قدیمی خودش را دارد. تصاویر پنل با دادهٔ نمایشی گرفته شده‌اند. برای صفحات مشترک از آرشیو فارسی ۱٫۰٫۵۴ استفاده شده و تصاویر عملیات گروهی، تونل‌ها و روتر مربوط به نسخه‌های جدیدترند.
 
 <a id="check"></a>
 ## ۱. سرور را بررسی کنید
@@ -22,7 +22,7 @@
 روی سرور تازه با Ubuntu 22.04 یا 24.04 یا Debian 12، پردازندهٔ x86_64 یا ARM64، حداقل ۱ گیگابایت RAM و ۳ گیگابایت فضای آزاد، در Bash به دسترسی مدیریتی و `curl` نیاز دارید. اگر همین حالا پنل دارید، [راهنمای ارتقا و بازگشت](UPDATES.fa.md) را دنبال کنید.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s -- --preflight
+curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.66/install.sh | sudo bash -s -- --preflight
 ```
 
 نصب‌کننده آرشیو را می‌گیرد و صحت فایل، نسخه، منابع و پورت‌ها را بررسی می‌کند. در خروجی دنبال `OK` و سپس `"preflight": "PASS"` بگردید. در تصویر، بخش بالا خروجی واقعی پیش‌بررسی روی Ubuntu 24.04 است و بخش پایین فرمانی است که بعد از نصب روی کامپیوتر خود اجرا می‌کنید.
@@ -35,7 +35,7 @@ curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/inst
 این دستور را روی سرور تازه اجرا کنید. پس از پایان، نشانی چاپ‌شده کنار `verified panel` را نگه دارید.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s --
+curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.66/install.sh | sudo bash -s --
 ```
 
 روی **کامپیوتر خودتان** به‌جای `USER` نام کاربر SSH و به‌جای `SERVER` آدرس سرور را بگذارید و پنجرهٔ ترمینال را باز نگه دارید.
@@ -49,10 +49,10 @@ ssh -N -L 18443:127.0.0.1:18443 USER@SERVER
 <a id="public"></a>
 ## ۳. نصب تک‌خطی با دامنه و HTTPS
 
-برای نصب عمومی، رکورد A را به سرور وصل کنید و در صورت داشتن رکورد AAAA، مسیر IPv6 را هم بررسی کنید. پورت‌های ۸۰ و ۴۴۳ روی مقصد باید آزاد و از اینترنت قابل دسترس باشند. [در آزمون واقعی](LAB-INSTALL.fa.md#https)، دستور زیر روی Ubuntu 24.04 با یک اجرا گواهی گرفت و پنل را فعال کرد. دامنه و ایمیل مثال را عوض کنید.
+برای نصب عمومی، DNS را تنظیم کنید و دسترسی عمومی به ۸۰ و ۴۴۳ را بررسی کنید. دامنه و ایمیل را جایگزین کنید. [آموزش نصب عمومی](LAB-INSTALL.fa.md#https)
 
 ```bash
-sudo install -d -m 0755 /var/lib/pvnetwork-panel/acme && curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s -- --domain panel.example.com --email operator@example.com
+curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.66/install.sh | sudo bash -s -- --domain panel.example.com --email operator@example.com
 ```
 
 بعد از صدور گواهی و مشاهدهٔ `verified panel`، آدرس نهایی را باز کنید. با تنظیمات پیش‌فرض، مسیر ورود `https://panel.example.com/panel/login` است. برای میزبان‌هایی که قبلاً در حالت خصوصی نصب شده‌اند، از `sudo pvnetwork tls --help` شروع کنید.
