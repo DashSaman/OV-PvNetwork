@@ -1,6 +1,6 @@
 # نصب PVNetwork
 
-[راهنمای تصویری از نصب تا اتصال](START.fa.md) · فرمان‌ها برای **نسخهٔ آزمایشی v1.0.65** روی سرور تازه‌اند. [شواهد نصب](PRODUCTION-v1.0.65.md) · [نسخهٔ پایدار v1.0.37](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.37)
+[راهنمای تصویری از نصب تا اتصال](START.fa.md) · فرمان‌ها برای **نسخهٔ آزمایشی v1.0.66** روی سرور تازه‌اند. [شواهد نصب](PRODUCTION-v1.0.65.md) · [نسخهٔ پایدار v1.0.37](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.37)
 
 [English](INSTALLATION.md) · [README](../README.fa.md) · [آموزش تصویری](UI-GUIDE.fa.md)
 
@@ -15,14 +15,14 @@
 برای بررسی سرور پیش از نصب، این فرمان را اجرا کنید. پس از دیدن `PASS`، فرمان نصب را بدون گزینهٔ بررسی اجرا کنید.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s -- --preflight
+curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.66/install.sh | sudo bash -s -- --preflight
 ```
 
 1. با دسترسی root مجاز وارد و پورت‌ها، سرویس‌ها و منابع فعلی را بررسی کنید.
 2. روی مقصد تازه bootstrap پین‌شده را اجرا کنید:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s --
+curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.66/install.sh | sudo bash -s --
 ```
 
 3. تا نتیجه نهایی تأییدشده صبر کنید. نسخه، SHA256 و metadata آرشیو رسمی بررسی و ابزار، dependency، دیتابیس، build، سرویس و proxy پیش از فعال‌سازی آماده می‌شوند.
@@ -38,13 +38,13 @@ ssh -L 18443:127.0.0.1:18443 USER@SERVER
 <a id="public"></a>
 ## ۳. مقصد تازه با HTTPS عمومی
 
-در [آزمون نصب تازه](LAB-INSTALL.fa.md#https) روی Ubuntu 24.04، دستور تک‌خطی اصلاح‌شدهٔ v1.0.65 از اولین اجرا تا صدور گواهی عمومی کامل شد. تمام درخواست‌های تأیید دامنه پاسخ ۲۰۰ گرفتند. بخش [بازیابی](LAB-INSTALL.fa.md#recover) مخصوص نصب ناتمام قبلی است.
+در v1.0.66 آماده‌سازی پوشهٔ عمومی ACME در نصب‌کننده انجام می‌شود. [راهنمای مصور](LAB-INSTALL.fa.md#https)
 
 1. دامنه واقعی با DNS درست و ایمیل مجاز ACME آماده کنید. پورت‌های عمومی 80/443 باید آزاد و اعتبارسنجی ACME با سیاست شبکه فعلی قابل‌دسترسی باشد.
 2. روی مقصد تازه واجد شرایط اجرا کنید:
 
 ```bash
-sudo install -d -m 0755 /var/lib/pvnetwork-panel/acme && curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s -- --domain panel.example.com --email operator@example.com
+curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.66/install.sh | sudo bash -s -- --domain panel.example.com --email operator@example.com
 ```
 
 3. ابتدا دامنه و ایمیل نمونه را عوض کنید. تا صدور گواهی، سایت HTTP متعلق به پنل فقط challenge را سرو می‌کند و مسیرهای دیگر 503 می‌دهند.

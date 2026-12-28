@@ -212,6 +212,15 @@ def verify_http(url, *, version=None):
     raise RuntimeError('health/access verification failed')
 
 
+def prepare_acme_webroot(path):
+    # The bootstrap uses umask 077. Nginx needs traversal of the public
+    # challenge directory, while the sibling runtime directory stays private.
+    path.mkdir(exist_ok=True,mode=0o755)
+    if path.is_symlink() or not path.is_dir():
+        raise ValueError('invalid ACME webroot')
+    path.chmod(0o755)
+
+
 def proxy_config(port, path, setup_port, domain=None, tls=False):
     validate_path(path)
     if domain:validate_domain(domain)
@@ -222,7 +231,9 @@ def proxy_config(port, path, setup_port, domain=None, tls=False):
     block='server {\n '+listener+'\n server_name '+name+';\n client_max_body_size 64m;\n'
     block+=' location /.well-known/acme-challenge/ { root /var/lib/pvnetwork-panel/acme; }\n'
     if domain and not tls:block+=' location / { return 503; }\n}\n'
-    else:block+=' location / { proxy_pass http://127.0.0.1:'+str(port)+'; proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto $scheme; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade"; }\n}\n'
+    else:
+        block+=' location = / { absolute_redirect off; return 302 /'+path+'/; }\n'
+        block+=' location / { proxy_pass http://127.0.0.1:'+str(port)+'; proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto $scheme; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade"; }\n}\n'
     if tls:block+='server { listen 80; server_name '+domain+'; location /.well-known/acme-challenge/ { root /var/lib/pvnetwork-panel/acme; } location / { return 301 https://$host$request_uri; } }\n'
     return block
 
@@ -387,7 +398,7 @@ def install(args):
         tls_verified=False
         if args.domain:
             checkpoint('tls')
-            acme=Path('/var/lib/pvnetwork-panel/acme');acme.mkdir(exist_ok=True,mode=0o755)
+            acme=Path('/var/lib/pvnetwork-panel/acme');prepare_acme_webroot(acme)
             command(['apt-get','install','-y','certbot'],env={**env,'DEBIAN_FRONTEND':'noninteractive'})
             command(['certbot','certonly','--webroot','-w',acme,'--non-interactive','--agree-tos','--email',args.email,'-d',args.domain,
                      '--deploy-hook','nginx -t && systemctl reload nginx.service'])

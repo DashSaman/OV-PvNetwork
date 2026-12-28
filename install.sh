@@ -2,12 +2,19 @@
 set -Eeuo pipefail
 umask 077
 REPO="DashSaman/OV-PvNetwork"
-REF="${PVNETWORK_REF:-v1.0.65}"
+REF="${PVNETWORK_REF:-v1.0.66}"
 [[ "$REF" =~ ^v1\.0\.[0-9]+$ ]] || { echo '[PVNetwork] immutable release version required' >&2; exit 2; }
 [[ "${EUID:-$(id -u)}" -eq 0 ]] || { echo '[PVNetwork] run as root' >&2; exit 2; }
-for tool in curl python3; do
-  command -v "$tool" >/dev/null || { apt-get update -y; apt-get install -y ca-certificates curl python3; break; }
-done
+if ! command -v curl >/dev/null || ! command -v python3 >/dev/null; then
+  # With curl | bash -s the remaining installer is still on standard input.
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -y </dev/null
+  apt-get install -y ca-certificates curl python3 </dev/null
+  command -v curl >/dev/null && command -v python3 >/dev/null || {
+    echo '[PVNetwork] curl and Python 3 are required after package setup' >&2
+    exit 2
+  }
+fi
 TMP="$(mktemp -d /tmp/pvnetwork-install.XXXXXX)"
 trap 'rm -rf "$TMP"' EXIT
 ASSET="pvnetwork-panel-${REF}.tar.gz"

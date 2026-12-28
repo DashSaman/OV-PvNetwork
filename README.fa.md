@@ -1,15 +1,17 @@
 # PVNetwork
 
+**[v1.0.66 · PVN-1054](docs/RELEASE-NOTES-v1.0.66.fa.md)** هنگام نصب Python 3، دستورات مدیریت بسته‌ها ورودی جدا دارند. نصب‌کننده مجوز مسیر عمومی تأیید دامنه را به‌صورت صریح تعیین می‌کند. مسیر اصلی سایت بعد از آماده شدن پنل به مسیر ورود تنظیم‌شده هدایت می‌شود. در زمان صدور گواهی فقط درخواست تأیید دامنه پاسخ می‌گیرد.
+
 **[نصب واقعی با دامنه و HTTPS، از DNS تا تست اتصال بیرونی OpenVPN](docs/LAB-INSTALL.fa.md)** · [رفع خطای ۴۰۳ گواهی و بازیابی](docs/LAB-INSTALL.fa.md#recover)
 
 [آموزش تصویری فارسی از نصب تا اولین اتصال](docs/START.fa.md) · [English](README.md) · [ارتقای پنل موجود](docs/UPDATES.fa.md)
 
 ## نصب تک‌خطی روی سرور تازه
 
-این فرمان نسخهٔ آزمایشی **v1.0.65** را در حالت خصوصی نصب می‌کند. نسخهٔ پایدار [v1.0.37](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.37) است. روی سرور تازه با دسترسی sudo و curl اجرا کنید. برای بررسی اولیه، `--preflight` را به انتهای خط اضافه کنید.
+این فرمان نسخهٔ آزمایشی **v1.0.66** را در حالت خصوصی نصب می‌کند. نسخهٔ پایدار [v1.0.37](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.37) است. روی سرور تازه با دسترسی sudo و curl اجرا کنید. برای بررسی اولیه، `--preflight` را به انتهای خط اضافه کنید.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s --
+curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.66/install.sh | sudo bash -s --
 ```
 
 پس از نصب، روی رایانهٔ خودتان `ssh -N -L 18443:127.0.0.1:18443 USER@SERVER` را با نام کاربری و آدرس SSH خود اجرا کنید و `http://127.0.0.1:18443/panel/` را باز کنید.

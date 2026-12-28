@@ -1,6 +1,6 @@
 # Install PVNetwork
 
-[Illustrated setup and first connection in Persian](START.fa.md) · These commands target the **v1.0.65 candidate** on a fresh server. [Installation evidence](PRODUCTION-v1.0.65.md) · [Stable v1.0.37](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.37)
+[Illustrated setup and first connection in Persian](START.fa.md) · These commands target the **v1.0.66 candidate** on a fresh server. [Installation evidence](PRODUCTION-v1.0.65.md) · [Stable v1.0.37](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.37)
 
 [فارسی](INSTALLATION.fa.md) · [README](../README.md) · [Illustrated manual](UI-GUIDE.md)
 
@@ -15,14 +15,14 @@ Use Ubuntu 22.04, Ubuntu 24.04 or Debian 12 on x86_64 or ARM64 with at least 1 G
 Run this check on the fresh host first. When it prints `PASS`, run the installation command below.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s -- --preflight
+curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.66/install.sh | sudo bash -s -- --preflight
 ```
 
 1. Log in with authorized root access. Check existing listeners, services and available resources before starting.
 2. Run the version-pinned bootstrap on the fresh target:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s --
+curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.66/install.sh | sudo bash -s --
 ```
 
 3. Wait for the final verified result. The bootstrap validates the official archive/SHA256 and metadata; the native installer stages tools, dependencies, database, build, service and managed proxy before activation.
@@ -38,13 +38,13 @@ ssh -L 18443:127.0.0.1:18443 USER@SERVER
 <a id="public"></a>
 ## 3. Fresh target with public HTTPS
 
-The [documented HTTPS one-liner](LAB-INSTALL.fa.md#https) completed on the first attempt in a clean Ubuntu 24.04 environment with curl, sudo and Python 3 installed. The public CA issued a trusted certificate. All logged challenge requests returned HTTP 200, with zero HTTP 403 responses. Recovery instructions below apply only to interrupted installations.
+The v1.0.66 installer prepares the ACME challenge webroot itself and redirects the exact root to the chosen panel path. [Illustrated guide](LAB-INSTALL.fa.md#https)
 
 1. Prepare a real domain with correct DNS and authorized ACME email. Required public ports 80/443 must be free and ACME validation reachable through your existing network policy.
 2. On the eligible fresh target, use:
 
 ```bash
-sudo install -d -m 0755 /var/lib/pvnetwork-panel/acme && curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s -- --domain panel.example.com --email operator@example.com
+curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.66/install.sh | sudo bash -s -- --domain panel.example.com --email operator@example.com
 ```
 
 3. Replace the example domain/email first. Until a certificate exists, the owned HTTP site serves ACME challenges and returns 503 for other paths.
