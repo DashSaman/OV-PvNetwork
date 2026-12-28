@@ -1,5 +1,7 @@
 # PVNetwork
 
+**[First-run HTTPS results and screenshots](docs/LAB-INSTALL.fa.md#https)** · A minimal Ubuntu 24.04 host installed Python automatically, completed public TLS in one run and opened the login page from the domain root.
+
 **[v1.0.66 · PVN-1054](docs/RELEASE-NOTES-v1.0.66.md)** The public bootstrap protects the streamed script from package-manager input reads. The installer sets the public ACME directory to 0755 even under a restrictive umask. The exact site root redirects to the configured path after setup or TLS activation. The pre-certificate challenge site still returns 503 outside the challenge path.
 
 **[Step-by-step public HTTPS install with screenshots and an external VPN test (Persian)](docs/LAB-INSTALL.fa.md)** · [HTTPS command and recovery](docs/INSTALLATION.md#public)

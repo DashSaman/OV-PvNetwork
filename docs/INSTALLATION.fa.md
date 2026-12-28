@@ -1,6 +1,6 @@
 # نصب PVNetwork
 
-[راهنمای تصویری از نصب تا اتصال](START.fa.md) · فرمان‌ها برای **نسخهٔ آزمایشی v1.0.66** روی سرور تازه‌اند. [شواهد نصب](PRODUCTION-v1.0.65.md) · [نسخهٔ پایدار v1.0.37](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.37)
+[راهنمای تصویری از نصب تا اتصال](START.fa.md) · فرمان‌ها برای **نسخهٔ آزمایشی v1.0.66** روی سرور تازه‌اند. [شواهد نصب](VALIDATION-v1.0.66.md) · [نسخهٔ پایدار v1.0.37](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.37)
 
 [English](INSTALLATION.md) · [README](../README.fa.md) · [آموزش تصویری](UI-GUIDE.fa.md)
 
@@ -52,6 +52,8 @@ curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.66/inst
 5. وضعیت تمدید مدیریت‌شده را با CLI بررسی کنید. Installer برای موفق شدن ACME فایروال را تغییر نمی‌دهد.
 
 برای Setup Mode موجود، جهت افزودن TLS دوباره Fresh Install اجرا نکنید. `pvnetwork tls --help`، proxy و گواهی فعلی را بررسی و انتقال TLS را جدا و بررسی‌شده انجام دهید. تغییر path/port به‌تنهایی گواهی عمومی صادر نمی‌کند.
+
+در نسخهٔ ۱٫۰٫۶۶ پس از نصب، آدرس اصلی دامنه شما را به مسیر پنل می‌برد. [تصاویر ورود از ریشه و آزمون بدون پایتون اولیه](LAB-INSTALL.fa.md#https)
 
 ## ۴. بررسی و افزودن اولین نود
 

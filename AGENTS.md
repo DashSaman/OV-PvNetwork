@@ -72,7 +72,7 @@ Before implementation, record the task and target release here **and commit/push
 
 ### Active release ledger
 
-- `v1.0.66` — [~] IMPLEMENTING — `PVN-1054`: fresh HTTPS bootstrap from a pipe on minimal hosts, exact-root login redirect and traversable ACME webroot. Check first-run installation without Python, real challenges and authenticated browser access.
+- `v1.0.66` — [x] VERIFIED_PUBLIC_INSTALL_QA — `PVN-1054`: fresh HTTPS installation without Python, HTTP-01 verification, exact-root redirects and three browser login checks. [Evidence](docs/VALIDATION-v1.0.66.md) · [Illustrated guide](docs/LAB-INSTALL.fa.md).
 
 - `PVN-1053` — [x] DOCUMENTATION_ONLY — [Fresh public HTTPS verification](docs/LAB-INSTALL.fa.md#https). Verified the documented v1.0.65 one-liner in a new Ubuntu 24.04 guest. One installation, successful public HTTP-01 challenges, zero forbidden responses, no recovery, verified login, service and database checks. Historical recovery kept for interrupted deployments.
 

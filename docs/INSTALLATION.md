@@ -1,6 +1,6 @@
 # Install PVNetwork
 
-[Illustrated setup and first connection in Persian](START.fa.md) · These commands target the **v1.0.66 candidate** on a fresh server. [Installation evidence](PRODUCTION-v1.0.65.md) · [Stable v1.0.37](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.37)
+[Illustrated setup and first connection in Persian](START.fa.md) · These commands target the **v1.0.66 candidate** on a fresh server. [First-run validation](VALIDATION-v1.0.66.md) · [Stable v1.0.37](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.37)
 
 [فارسی](INSTALLATION.fa.md) · [README](../README.md) · [Illustrated manual](UI-GUIDE.md)
 
@@ -54,6 +54,8 @@ curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.66/inst
 For an existing Setup Mode installation, do not run Fresh Install again to add TLS. Inspect `pvnetwork tls --help`, the managed proxy and existing certificate configuration, and perform a separately reviewed TLS transition. Settings path/port changes alone do not issue a public certificate.
 
 For an interrupted TLS install with a confirmed webroot permission failure, run `sudo install -d -m 0755 /var/lib/pvnetwork-panel/acme /var/lib/pvnetwork-panel/acme/.well-known /var/lib/pvnetwork-panel/acme/.well-known/acme-challenge` and append `--recover` to the same pinned HTTPS command with the original options. Keep the private runtime directory at mode `0700`. Verify issuance with `sudo certbot certificates` and renewal with `sudo certbot renew --dry-run`.
+
+Open the bare HTTPS hostname. The exact root returns a relative 302 to the configured path. The default login is `/panel/login`. On a minimal Ubuntu 24.04 guest with curl and sudo but no Python, the tagged one-liner installed Python, completed certificate issuance and reached the dashboard in one invocation. [Validation](VALIDATION-v1.0.66.md).
 
 ## 4. Verify and add a first node
 
