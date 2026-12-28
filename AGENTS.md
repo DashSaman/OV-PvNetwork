@@ -72,6 +72,8 @@ Before implementation, record the task and target release here **and commit/push
 
 ### Active release ledger
 
+- `v1.0.66` — [~] IMPLEMENTING — `PVN-1054`: fresh HTTPS bootstrap from a pipe on minimal hosts, exact-root login redirect and traversable ACME webroot. Check first-run installation without Python, real challenges and authenticated browser access.
+
 - `PVN-1053` — [x] DOCUMENTATION_ONLY — [Fresh public HTTPS verification](docs/LAB-INSTALL.fa.md#https). Verified the documented v1.0.65 one-liner in a new Ubuntu 24.04 guest. One installation, successful public HTTP-01 challenges, zero forbidden responses, no recovery, verified login, service and database checks. Historical recovery kept for interrupted deployments.
 
 - `PVN-1052` — [x] DOCUMENTATION_ONLY — [Fresh HTTPS lab and first connection](docs/LAB-INSTALL.fa.md). Recorded ACME 403 recovery, successful certificate issuance and renewal rehearsal, login, signed subscription profile, external OpenVPN tunnel traffic and temporary user cleanup. Versioned archive stays at 1.0.65.
