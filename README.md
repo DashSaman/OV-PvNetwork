@@ -1,5 +1,7 @@
 # PVNetwork
 
+**[Step-by-step public HTTPS install with screenshots and an external VPN test (Persian)](docs/LAB-INSTALL.fa.md)** · [HTTPS command and recovery](docs/INSTALLATION.md#public)
+
 [راهنمای تصویری فارسی و نصب تک‌خطی](docs/START.fa.md) · [English installation guide](docs/INSTALLATION.md) · [Updating an existing panel](docs/UPDATES.md)
 
 ## One-line install on a fresh server

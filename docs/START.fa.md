@@ -1,5 +1,7 @@
 # از نصب پنل تا اولین اتصال OpenVPN
 
+[تصاویر نصب روی سرور تازه، بازیابی HTTPS و ساخت اولین اتصال](LAB-INSTALL.fa.md)
+
 [صفحهٔ اصلی](../README.fa.md) · [نصب و بازیابی](INSTALLATION.fa.md) · [راهنمای همهٔ بخش‌ها](UI-GUIDE.fa.md) · [فرمان‌های مدیریت](CLI.fa.md)
 
 برای یک سرور تازه، ابتدا روش دسترسی را انتخاب کنید. اگر قرار است نود راه دور اضافه کنید، از ابتدا مسیر **دامنه و HTTPS** را انتخاب کنید. برای بررسی پنل از روی رایانهٔ خودتان می‌توانید از **ورود خصوصی با SSH** استفاده کنید.
@@ -47,10 +49,10 @@ ssh -N -L 18443:127.0.0.1:18443 USER@SERVER
 <a id="public"></a>
 ## ۳. نصب تک‌خطی با دامنه و HTTPS
 
-برای این روش، رکورد A دامنه را به IP سرور وصل کنید. اگر رکورد AAAA دارید، مسیر IPv6 را هم بررسی کنید. روی سرور تازه باید پورت‌های ۸۰ و ۴۴۳ آزاد باشند و سرویس صدور گواهی بتواند از اینترنت به پورت ۸۰ دسترسی پیدا کند. دامنه و ایمیل نمونه را پیش از اجرا عوض کنید.
+برای این روش، رکورد A دامنه را به IP سرور وصل کنید. در نسخهٔ آزمایشی ۱٫۰٫۶۵ ممکن است Nginx هنگام تأیید دامنه خطای ۴۰۳ بدهد. فرمان زیر مسیر عمومی ACME را پیشاپیش آماده می‌کند. [تصاویر نصب و روش بازیابی](LAB-INSTALL.fa.md#recover) اگر رکورد AAAA دارید، مسیر IPv6 را هم بررسی کنید. روی سرور تازه باید پورت‌های ۸۰ و ۴۴۳ آزاد باشند و سرویس صدور گواهی بتواند از اینترنت به پورت ۸۰ دسترسی پیدا کند. دامنه و ایمیل نمونه را پیش از اجرا عوض کنید.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s -- --domain panel.example.com --email operator@example.com
+sudo install -d -m 0755 /var/lib/pvnetwork-panel/acme && curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s -- --domain panel.example.com --email operator@example.com
 ```
 
 بعد از صدور گواهی و مشاهدهٔ `verified panel`، آدرس نهایی را باز کنید. با تنظیمات پیش‌فرض، مسیر ورود `https://panel.example.com/panel/login` است. برای میزبان‌هایی که قبلاً در حالت خصوصی نصب شده‌اند، از `sudo pvnetwork tls --help` شروع کنید.

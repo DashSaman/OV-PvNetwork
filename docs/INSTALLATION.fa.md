@@ -38,13 +38,13 @@ ssh -L 18443:127.0.0.1:18443 USER@SERVER
 <a id="public"></a>
 ## ۳. مقصد تازه با HTTPS عمومی
 
-در QA نسخه 1.0.56، lineage جدیدِ نصب‌کننده hook بررسی تنظیمات و reload امن Nginx پس از تمدید موفق دارد؛ lineage قدیمی بازنویسی نمی‌شود. [محدوده و محدودیت ارتقا](RELEASE-NOTES-v1.0.56.fa.md) را بخوانید؛ ACME عمومی همچنان NOT TESTED است.
+در [نصب واقعی با دامنه و تست اتصال](LAB-INSTALL.fa.md) نسخهٔ ۱٫۰٫۶۵، پوشهٔ ACME با مجوز محدود ایجاد شد و اعتبارسنجی اولیه خطای ۴۰۳ داد. قبل از نصب تازه، مسیر عمومی را طبق خط زیر آماده کنید. برای نصب نیمه‌کاره از [بازیابی همان تراکنش](LAB-INSTALL.fa.md#recover) استفاده کنید. صدور واقعی و آزمون تمدید موفق بودند.
 
 1. دامنه واقعی با DNS درست و ایمیل مجاز ACME آماده کنید. پورت‌های عمومی 80/443 باید آزاد و اعتبارسنجی ACME با سیاست شبکه فعلی قابل‌دسترسی باشد.
 2. روی مقصد تازه واجد شرایط اجرا کنید:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s -- --domain panel.example.com --email operator@example.com
+sudo install -d -m 0755 /var/lib/pvnetwork-panel/acme && curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s -- --domain panel.example.com --email operator@example.com
 ```
 
 3. ابتدا دامنه و ایمیل نمونه را عوض کنید. تا صدور گواهی، سایت HTTP متعلق به پنل فقط challenge را سرو می‌کند و مسیرهای دیگر 503 می‌دهند.

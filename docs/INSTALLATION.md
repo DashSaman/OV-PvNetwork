@@ -38,13 +38,13 @@ ssh -L 18443:127.0.0.1:18443 USER@SERVER
 <a id="public"></a>
 ## 3. Fresh target with public HTTPS
 
-New installer-managed HTTPS lineages in QA v1.0.56 record a syntax-checked Nginx reload hook for successful renewal. Existing lineages are not rewritten. Review [scope and upgrade limits](RELEASE-NOTES-v1.0.56.md); public ACME is still NOT TESTED.
+A public v1.0.65 install hit HTTP 403 when Nginx could not traverse the ACME webroot. The command below prepares the challenge directory on a fresh host. On the affected installation we corrected the webroot, used the matching `--recover` command, obtained a trusted certificate and passed a simulated renewal. [Illustrated lab report](LAB-INSTALL.fa.md).
 
 1. Prepare a real domain with correct DNS and authorized ACME email. Required public ports 80/443 must be free and ACME validation reachable through your existing network policy.
 2. On the eligible fresh target, use:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s -- --domain panel.example.com --email operator@example.com
+sudo install -d -m 0755 /var/lib/pvnetwork-panel/acme && curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/install.sh | sudo bash -s -- --domain panel.example.com --email operator@example.com
 ```
 
 3. Replace the example domain/email first. Until a certificate exists, the owned HTTP site serves ACME challenges and returns 503 for other paths.
@@ -52,6 +52,8 @@ curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/inst
 5. Check the managed renewal status with the CLI. The installer does not alter firewall rules to make ACME succeed.
 
 For an existing Setup Mode installation, do not run Fresh Install again to add TLS. Inspect `pvnetwork tls --help`, the managed proxy and existing certificate configuration, and perform a separately reviewed TLS transition. Settings path/port changes alone do not issue a public certificate.
+
+For an interrupted TLS install with a confirmed webroot permission failure, run `sudo install -d -m 0755 /var/lib/pvnetwork-panel/acme /var/lib/pvnetwork-panel/acme/.well-known /var/lib/pvnetwork-panel/acme/.well-known/acme-challenge` and append `--recover` to the same pinned HTTPS command with the original options. Keep the private runtime directory at mode `0700`. Verify issuance with `sudo certbot certificates` and renewal with `sudo certbot renew --dry-run`.
 
 ## 4. Verify and add a first node
 

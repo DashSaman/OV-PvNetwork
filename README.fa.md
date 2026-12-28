@@ -1,5 +1,7 @@
 # PVNetwork
 
+**[نصب واقعی با دامنه و HTTPS، از DNS تا تست اتصال بیرونی OpenVPN](docs/LAB-INSTALL.fa.md)** · [رفع خطای ۴۰۳ گواهی و بازیابی](docs/LAB-INSTALL.fa.md#recover)
+
 [آموزش تصویری فارسی از نصب تا اولین اتصال](docs/START.fa.md) · [English](README.md) · [ارتقای پنل موجود](docs/UPDATES.fa.md)
 
 ## نصب تک‌خطی روی سرور تازه
@@ -12,7 +14,7 @@ curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.65/inst
 
 پس از نصب، روی رایانهٔ خودتان `ssh -N -L 18443:127.0.0.1:18443 USER@SERVER` را با نام کاربری و آدرس SSH خود اجرا کنید و `http://127.0.0.1:18443/panel/` را باز کنید.
 
-[نصب با دامنه و HTTPS](docs/START.fa.md#public) · [ورود مدیر](docs/START.fa.md#login) · [افزودن نود](docs/START.fa.md#node) · [ساخت کاربر](docs/START.fa.md#user) · [لینک ساب](docs/START.fa.md#sub) · [میکروتیک](docs/START.fa.md#router) · [تست تونل](docs/START.fa.md#tunnels)
+[نصب با دامنه و HTTPS](docs/LAB-INSTALL.fa.md#https) · [ورود مدیر](docs/START.fa.md#login) · [افزودن نود](docs/START.fa.md#node) · [ساخت کاربر](docs/START.fa.md#user) · [لینک ساب](docs/START.fa.md#sub) · [میکروتیک](docs/START.fa.md#router) · [تست تونل](docs/START.fa.md#tunnels)
 
 ![داشبورد فارسی با دادهٔ آزمایشی](docs/images/v1.0.54/fa/desktop/dashboard.png)
 
