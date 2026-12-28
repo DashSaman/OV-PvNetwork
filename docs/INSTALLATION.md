@@ -38,7 +38,7 @@ ssh -L 18443:127.0.0.1:18443 USER@SERVER
 <a id="public"></a>
 ## 3. Fresh target with public HTTPS
 
-A public v1.0.65 install hit HTTP 403 when Nginx could not traverse the ACME webroot. The command below prepares the challenge directory on a fresh host. On the affected installation we corrected the webroot, used the matching `--recover` command, obtained a trusted certificate and passed a simulated renewal. [Illustrated lab report](LAB-INSTALL.fa.md).
+The [documented HTTPS one-liner](LAB-INSTALL.fa.md#https) completed on the first attempt in a clean Ubuntu 24.04 environment with curl, sudo and Python 3 installed. The public CA issued a trusted certificate. All logged challenge requests returned HTTP 200, with zero HTTP 403 responses. Recovery instructions below apply only to interrupted installations.
 
 1. Prepare a real domain with correct DNS and authorized ACME email. Required public ports 80/443 must be free and ACME validation reachable through your existing network policy.
 2. On the eligible fresh target, use:

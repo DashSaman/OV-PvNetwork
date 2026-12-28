@@ -72,6 +72,8 @@ Before implementation, record the task and target release here **and commit/push
 
 ### Active release ledger
 
+- `PVN-1053` — [x] DOCUMENTATION_ONLY — [Fresh public HTTPS verification](docs/LAB-INSTALL.fa.md#https). Verified the documented v1.0.65 one-liner in a new Ubuntu 24.04 guest. One installation, successful public HTTP-01 challenges, zero forbidden responses, no recovery, verified login, service and database checks. Historical recovery kept for interrupted deployments.
+
 - `PVN-1052` — [x] DOCUMENTATION_ONLY — [Fresh HTTPS lab and first connection](docs/LAB-INSTALL.fa.md). Recorded ACME 403 recovery, successful certificate issuance and renewal rehearsal, login, signed subscription profile, external OpenVPN tunnel traffic and temporary user cleanup. Versioned archive stays at 1.0.65.
 
 - `PVN-1051` — [x] DOCUMENTATION_ONLY — [Illustrated Persian setup and operator walkthrough](docs/START.fa.md). Pinned the candidate bootstrap across the English and Persian entry points. Verified the public archive checksum and preflight on Ubuntu 24.04, checked links and captured the login and Router screens with local fixtures. Application version stays at 1.0.65 in source.
