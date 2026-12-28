@@ -25,6 +25,7 @@ html[data-ov-theme='light'] :is(.view-header, .user-stat-card, .stat-card,
 }
 
 html[data-ov-theme='light'] .view-header h2,
+html[data-ov-theme='light'] .bandwidth-header p,
 html[data-ov-theme='light'] .user-stat-value,
 html[data-ov-theme='light'] .table-container td {
   color: var(--text-primary) !important;
@@ -94,3 +95,23 @@ html[data-ov-theme='light'] .user-stat-icon {
 html[data-ov-theme='light'] .user-stat-card:nth-child(4n + 2) .user-stat-icon { color: #0e7490 !important; }
 html[data-ov-theme='light'] .user-stat-card:nth-child(4n + 3) .user-stat-icon { color: #166534 !important; }
 html[data-ov-theme='light'] .user-stat-card:nth-child(4n + 4) .user-stat-icon { color: #b91c1c !important; }
+
+html[data-ov-theme='light'] .admin-card .admin-stats > span {
+  color: var(--text-secondary) !important;
+}
+
+html[data-ov-theme='light'] .btn-admin-edit {
+  color: #9a3412 !important;
+}
+
+html[data-ov-theme='light'] .btn-admin-delete {
+  color: #991b1b !important;
+}
+
+html[data-ov-theme='light'] .ov-health-pill.healthy {
+  color: #166534 !important;
+}
+
+html[data-ov-theme='light'] .modal :is(.device-limit-help, .create-user-nodes-help) {
+  opacity: 1 !important;
+}
