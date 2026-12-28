@@ -1,3 +1,7 @@
+## v1.0.67 candidate - PVN-1055
+
+- Light mode now pairs headings, counters, filters, table rows and account fields with light surfaces and dark text. Switch themes in Users and open Add user to compare. Screenshots use sample data. [English](docs/RELEASE-NOTES-v1.0.67.md) / [FA](docs/RELEASE-NOTES-v1.0.67.fa.md).
+
 ## v1.0.66 candidate — PVN-1054
 
 - Protect a piped bootstrap while installing Python 3, set the ACME webroot mode explicitly and direct the exact site root to the selected panel path. [English](docs/RELEASE-NOTES-v1.0.66.md) · [فارسی](docs/RELEASE-NOTES-v1.0.66.fa.md)

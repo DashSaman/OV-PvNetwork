@@ -1,0 +1,117 @@
+/* PVN-1055: keep surface and text colors paired when switching themes. */
+html[data-ov-theme='light'] {
+  --ov-text: var(--text-primary);
+  --ov-muted: var(--text-secondary);
+  --ov-border: var(--border-color);
+  --ov-border-bright: #64748b;
+  --ov-surface: #fff;
+  --ov-surface-2: #f1f5f9;
+  --ov-surface-3: #e2e8f0;
+  --ov-shadow: var(--shadow);
+  --ov-green: #166534;
+  --ov-red: #991b1b;
+  --ov-cyan: #0e7490;
+  --ov-yellow: #854d0e;
+  --surface-glass: #fff;
+}
+
+html[data-ov-theme='light'] :is(.view-header, .user-stat-card, .stat-card,
+  .search-pagination-controls, .table-container, .admin-card, .monitor-form,
+  .security-card, .settings-card, .modal, .login-box) {
+  color: var(--text-primary);
+  background: var(--card-base-bg) !important;
+  border-color: var(--border-color) !important;
+  box-shadow: var(--shadow);
+}
+
+html[data-ov-theme='light'] .view-header h2,
+html[data-ov-theme='light'] .bandwidth-header p,
+html[data-ov-theme='light'] .user-stat-value,
+html[data-ov-theme='light'] .table-container td {
+  color: var(--text-primary) !important;
+}
+
+html[data-ov-theme='light'] :is(.user-stat-label, .search-icon, .table-container th,
+  .modal small, .modal label, .input-group label, .monitor-form label) {
+  color: var(--text-secondary) !important;
+}
+
+html[data-ov-theme='light'] :is(.pagination-container, .table-container thead,
+  .table-container th, .modal-header, .modal-footer) {
+  background: var(--background-primary) !important;
+}
+
+html[data-ov-theme='light'] .table-container tbody tr {
+  background: var(--card-base-bg);
+}
+
+html[data-ov-theme='light'] .table-container tbody tr:nth-child(even) {
+  background: var(--background-secondary) !important;
+}
+
+html[data-ov-theme='light'] .table-container tbody tr:hover,
+html[data-ov-theme='light'] .nav-link:not(.active):hover {
+  background: var(--background-card-hover) !important;
+}
+
+html[data-ov-theme='light'] :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  background: var(--card-base-bg) !important;
+  color: var(--text-primary) !important;
+}
+
+html[data-ov-theme='light'] :is(input, select, textarea):focus-visible {
+  outline-color: #9a3412 !important;
+}
+
+html[data-ov-theme='light'] .btn.btn-secondary {
+  color: var(--text-primary) !important;
+  background: var(--background-primary) !important;
+  border-color: var(--control-border) !important;
+}
+
+html[data-ov-theme='light'] .language-picker {
+  color: #0e7490 !important;
+  background: var(--card-base-bg) !important;
+  border-color: var(--border-color) !important;
+}
+
+html[data-ov-theme='light'] .modal :is(.device-limit-help, .create-user-nodes-help),
+html[data-ov-theme='light'] .pv-users-table input[type='checkbox'] + span {
+  color: var(--text-secondary) !important;
+}
+
+html[data-ov-theme='light'] :is(.live-user-offline, .status-inactive, .usage-red) {
+  color: #991b1b !important;
+}
+
+html[data-ov-theme='light'] :is(.live-user-online, .status-active, .usage-green) {
+  color: #166534 !important;
+}
+
+html[data-ov-theme='light'] .user-stat-icon {
+  color: #1d4ed8 !important;
+}
+
+html[data-ov-theme='light'] .user-stat-card:nth-child(4n + 2) .user-stat-icon { color: #0e7490 !important; }
+html[data-ov-theme='light'] .user-stat-card:nth-child(4n + 3) .user-stat-icon { color: #166534 !important; }
+html[data-ov-theme='light'] .user-stat-card:nth-child(4n + 4) .user-stat-icon { color: #b91c1c !important; }
+
+html[data-ov-theme='light'] .admin-card .admin-stats > span {
+  color: var(--text-secondary) !important;
+}
+
+html[data-ov-theme='light'] .btn-admin-edit {
+  color: #9a3412 !important;
+}
+
+html[data-ov-theme='light'] .btn-admin-delete {
+  color: #991b1b !important;
+}
+
+html[data-ov-theme='light'] .ov-health-pill.healthy {
+  color: #166534 !important;
+}
+
+html[data-ov-theme='light'] .modal :is(.device-limit-help, .create-user-nodes-help) {
+  opacity: 1 !important;
+}

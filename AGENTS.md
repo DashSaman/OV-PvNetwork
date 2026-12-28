@@ -72,6 +72,7 @@ Before implementation, record the task and target release here **and commit/push
 
 ### Active release ledger
 
+- `v1.0.67` - [~] `PVN-1055` Light surfaces and user controls. Scoped production CSS over v1.0.66; prior UI commit `349eb02b5cfc36e2d89c15070349febf7dd87f32`. Isolated DB restore and application checksum verified. Atomic stylesheet swap with original scripts and previous HTML retained; doctor, public login, DB connection, tunnel configuration and service PIDs checked. Bilingual synthetic fixtures, keyboard and touch, 390/768/1360 px, dark/light. Final CI and release pending.
 - `v1.0.66` — [x] VERIFIED_PUBLIC_INSTALL_QA — `PVN-1054`: fresh HTTPS installation without Python, HTTP-01 verification, exact-root redirects and three browser login checks. [Evidence](docs/VALIDATION-v1.0.66.md) · [Illustrated guide](docs/LAB-INSTALL.fa.md).
 
 - `PVN-1053` — [x] DOCUMENTATION_ONLY — [Fresh public HTTPS verification](docs/LAB-INSTALL.fa.md#https). Verified the documented v1.0.65 one-liner in a new Ubuntu 24.04 guest. One installation, successful public HTTP-01 challenges, zero forbidden responses, no recovery, verified login, service and database checks. Historical recovery kept for interrupted deployments.
