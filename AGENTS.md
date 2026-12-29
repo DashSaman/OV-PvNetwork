@@ -72,6 +72,8 @@ Before implementation, record the task and target release here **and commit/push
 
 ### Active release ledger
 
+- `v1.0.68` — [~] `PVN-1056` Panel efficiency and reliability from sign-in through live monitoring. Measure the initial bundle, overlapping refreshes and backup-list I/O on isolated fixtures. Preserve tenant boundaries, recovery access, verified backups and existing deployment pins. This is a source candidate only. No live changes, release or Stable promotion are part of this review.
+
 - `v1.0.67` - [x] `PVN-1055` Scoped light-theme CSS deployed over the running v1.0.66 panel. [Exact UI source](https://github.com/DashSaman/OV-PvNetwork/pull/92) `2e18919b1583295fc49d02c5e4b2de30b590e49b`. Backup checksums and isolated restore of 33 tables verified. Atomic HTML switch preserved old assets and original JS. Roll back by restoring the original entry document. Public health, doctor, DB connection, panel and VPN service PIDs and tunnel-config fingerprint verified. Synthetic English/Persian LTR/RTL, touch and keyboard at 390, 768 and 1360 px, both themes. Rendered contrast: 272 states and 8,496 text observations, zero failures, 16 manual review items outside automated scope. 308 controls passed the focused contrast run. Both CI suites and six native installer jobs passed. [Images and notes](docs/RELEASE-NOTES-v1.0.67.md).
 - `v1.0.66` — [x] VERIFIED_PUBLIC_INSTALL_QA — `PVN-1054`: fresh HTTPS installation without Python, HTTP-01 verification, exact-root redirects and three browser login checks. [Evidence](docs/VALIDATION-v1.0.66.md) · [Illustrated guide](docs/LAB-INSTALL.fa.md).
 
