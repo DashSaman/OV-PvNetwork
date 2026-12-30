@@ -28,11 +28,30 @@ try {
     options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true,
       hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
   });
-  const enroll = async () => {
+  const enroll = async ({ cancelFirst = false } = {}) => {
     const { authenticatorId } = await addAuthenticator();
+    let options = await next();
+    if (cancelFirst) {
+      const state = await page.evaluate(async options => {
+        const controller = new AbortController();
+        const request = navigator.credentials.create({
+          publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options),
+          signal: controller.signal,
+        });
+        controller.abort();
+        return request.then(() => 'unexpected credential', error => error.name);
+      }, options);
+      assert.equal(state, 'AbortError');
+      assert.deepEqual((await cdp.send('WebAuthn.getCredentials', { authenticatorId })).credentials, []);
+      send({ cancelled: true });
+      assert.deepEqual(await next(), { enrolled: false, issued: false, oldSession: 401 });
+      const previous = options.challenge;
+      options = await next();
+      assert.notEqual(options.challenge, previous);
+    }
     const result = await page.evaluate(async options => (await navigator.credentials.create({
       publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options),
-    })).toJSON(), await next());
+    })).toJSON(), options);
     send(result);
     return authenticatorId;
   };
@@ -63,12 +82,12 @@ try {
   await signIn();
   await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });
   assert.deepEqual(await next(), { recovered: true, reused: false, oldSession: 401 });
-  const replacement = await enroll();
+  const replacement = await enroll({ cancelFirst: true });
   await signIn();
   assert.deepEqual(await next(), { enrolled: false, revokedSession: 401 });
   await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: replacement });
   assert.equal((await done)[0], 0);
-  console.log('Passkey pilot passed: cancellation, 3 sign-ins, read-only scope, single-use recovery, replacement and revocation.');
+  console.log('Passkey pilot passed with cancelled sign-in and replacement, 3 sign-ins, read-only scope, single-use recovery and revocation.');
 } finally {
   verifier.kill();
   await browser.close();

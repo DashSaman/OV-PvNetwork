@@ -17,6 +17,41 @@ from scripts import pvnetwork_artifacts as artifacts
 from scripts.pvnetwork_lifecycle import postgres_fingerprint, sha256, sqlite_fingerprint
 
 
+def write_sums(folder, metadata):
+    (folder / "SHA256SUMS").write_text("".join(f"{digest}  {name}\n" for name, digest in metadata["checksums"].items()))
+
+
+class BackupReadinessTests(unittest.TestCase):
+    def setUp(self):
+        private = tempfile.TemporaryDirectory()
+        self.addCleanup(private.cleanup)
+        self.root = Path(private.name)
+        for name in ("env", "database.dump", "runtime.tar.gz", "source.tar.gz"):
+            (self.root / name).write_bytes(name.encode())
+        sums = {p.name: sha256(p) for p in self.root.iterdir()}
+        document = {"format": "pvnetwork-native-backup-v2", "database_backend": "sqlite",
+                    "checksums": sums, "fingerprint": {"fixture": {"count": 1}}}
+        (self.root / "metadata.json").write_text(json.dumps(document))
+        (self.root / "RESTORE_TEST_OK").touch()
+        self.lines = [f"{value}  {name}\n" for name, value in sums.items()]
+        self.manifest = self.root / "SHA256SUMS"
+        self.manifest.write_text("".join(self.lines))
+
+    def test_failed_after_rehearsal_is_not_exportable(self):
+        artifacts.backup_files(self.root)
+        (self.root / "FAILED.json").write_text('{"state":"FAILED"}')
+        with self.assertRaises(ValueError):
+            artifacts.backup_files(self.root)
+
+    def test_complete_checksum_list_must_match_metadata(self):
+        for lines in ([], self.lines[:-1], self.lines + self.lines[:1],
+                      [("0" * 64) + self.lines[0][64:], *self.lines[1:]]):
+            with self.subTest(count=len(lines)):
+                self.manifest.write_text("".join(lines))
+                with self.assertRaises(ValueError):
+                    artifacts.backup_files(self.root)
+
+
 @unittest.skipUnless(shutil.which("gpg") and shutil.which("gpgconf") and os.name == "posix", "offline GPG rehearsal")
 class ArtifactTests(unittest.TestCase):
     def setUp(self):
@@ -89,7 +124,7 @@ class ArtifactTests(unittest.TestCase):
         metadata = {"checksums": {p.name: sha256(p) for p in source.iterdir()},
                     "database_backend": "postgresql", "format": "pvnetwork-native-backup-v2", "fingerprint": expected}
         (source / "RESTORE_TEST_OK").touch()
-        (source / "SHA256SUMS").touch()
+        write_sums(source, metadata)
         for valid in (False, True):
             bundle = trial / f"backup-{valid}.gpg"
             metadata["fingerprint"]["fixture"]["count"] = 10000 if valid else 9999
@@ -109,6 +144,7 @@ class ArtifactTests(unittest.TestCase):
                     self.assertFalse(target.exists())
         set_key(source / "env", "PVNETWORK_FIELD_KEY", Fernet.generate_key().decode())
         metadata["checksums"]["env"] = sha256(source / "env")
+        write_sums(source, metadata)
         (source / "metadata.json").write_text(json.dumps(metadata))
         invalid = trial / "wrong-key.gpg"
         with patch.dict(os.environ, GNUPGHOME=str(self.sender)):
@@ -137,6 +173,33 @@ class ArtifactTests(unittest.TestCase):
                 item.size = len(value.encode())
                 tar.addfile(item, io.BytesIO(value.encode()))
         return artifact
+
+    def test_interrupted_publication_can_retry_without_overwriting_other_files(self):
+        project = Path(__file__).resolve().parents[1]
+        artifact = self.release()
+        manifest = self.root / "signed.json"
+        signature = self.root / "signed.json.sig"
+        link = os.link
+        for competing in (False, True):
+            def interrupted(source, dest):
+                if manifest.exists() or signature.exists():
+                    if competing:
+                        dest.write_bytes(b"other publisher")
+                    raise OSError("interrupted publication")
+                link(source, dest)
+
+            with patch.dict(os.environ, GNUPGHOME=str(self.sender)), patch.object(os, "link", interrupted):
+                with self.assertRaises(OSError):
+                    artifacts.attest(project, artifact, manifest, self.signer, "amd64")
+            self.assertFalse(signature.exists())
+            if competing:
+                self.assertEqual(manifest.read_bytes(), b"other publisher")
+                manifest.unlink()
+            self.assertFalse(manifest.exists())
+        with patch.dict(os.environ, GNUPGHOME=str(self.sender)):
+            artifacts.attest(project, artifact, manifest, self.signer, "amd64")
+        with patch.dict(os.environ, GNUPGHOME=str(self.receiver)):
+            self.assertEqual(artifacts.verify_release(artifact, manifest, self.signer, "x86_64")["target"], "amd64")
 
     def test_signed_release_requires_matching_lockfiles_and_architecture(self):
         project = Path(__file__).resolve().parents[1]
@@ -209,7 +272,7 @@ shutil.copyfile(root / name, sys.argv[sys.argv.index("-o") + 1])
                     "fingerprint": sqlite_fingerprint(source / "database.dump")}
         (source / "metadata.json").write_text(json.dumps(metadata))
         (source / "RESTORE_TEST_OK").touch()
-        (source / "SHA256SUMS").touch()
+        write_sums(source, metadata)
         bundle = self.root / "encrypted.gpg"
         release = self.release()
         manifest = self.root / "inventory.json"

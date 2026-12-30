@@ -70,14 +70,32 @@ def publish_recovery(staged, output):
     fsync_directory(output.parent)
 
 
+MEMBER_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,80}")
+
+
 def backup_files(folder):
     required = {"metadata.json", "RESTORE_TEST_OK", "SHA256SUMS"}
+    if os.path.lexists(folder / "FAILED.json"):
+        raise ValueError("Snapshot marked as failed")
     if any((folder / name).is_symlink() or not (folder / name).is_file() for name in required):
         raise ValueError("Verified native backup required")
-    info = verify_backup_files(folder)
-    if "runtime.tar.gz" not in info["checksums"]:
+    try:
+        info = verify_backup_files(folder)
+    except (AttributeError, TypeError) as error:
+        raise ValueError("Invalid native backup metadata") from error
+    sums = info["checksums"]
+    if ("runtime.tar.gz" not in sums or info.get("database_backend") not in ("sqlite", "postgresql")
+            or not isinstance(info.get("fingerprint"), dict) or not info["fingerprint"]):
         raise ValueError("Incomplete runtime snapshot")
-    return info, required | set(info["checksums"])
+    if (len(sums) + len(required) > 32 or required.intersection(sums)
+            or any(not MEMBER_NAME.fullmatch(name) for name in sums)):
+        raise ValueError("Unexpected backup member")
+    expected = sorted(f"{digest}  {name}\n".encode("ascii") for name, digest in sums.items())
+    with (folder / "SHA256SUMS").open("rb") as stream:
+        lines = stream.read(8193)
+    if len(lines) > 8192 or sorted(lines.splitlines(keepends=True)) != expected:
+        raise ValueError("Checksum list does not match native backup metadata")
+    return info, required | set(sums)
 
 
 def seal(folder, output, signer, recipient):
@@ -94,6 +112,8 @@ def seal(folder, output, signer, recipient):
             raise ValueError("Snapshot changed")
         gpg("--local-user", signer, "--recipient", recipient, "--trust-model", "always",
             "--output", sealed, "--sign", "--encrypt", plain)
+        if os.path.lexists(folder / "FAILED.json"):
+            raise ValueError("Snapshot marked as failed")
         publish(sealed, output)
 
 
@@ -189,7 +209,7 @@ def recover(sealed, output, signer, *, rehearse_postgres=False, rehearse_fields=
         extracted.mkdir(mode=0o700)
         with tarfile.open(plain, "r:") as archive:
             for index, member in enumerate(archive):
-                if (index >= 32 or not member.isfile() or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,80}", member.name)
+                if (index >= 32 or not member.isfile() or not MEMBER_NAME.fullmatch(member.name)
                         or member.sparse is not None):
                     raise ValueError("Unexpected backup member")
                 with archive.extractfile(member) as source, (extracted / member.name).open("xb") as target:
@@ -267,8 +287,20 @@ def attest(root, artifact, inventory_file, signer, arch):
         gpg("--local-user", fingerprint(signer), "--output", signed, "--detach-sign", manifest)
         if sha256(artifact) != sha256(snapshot):
             raise ValueError("Release changed during signing")
-        publish(manifest, inventory_file)
-        publish(signed, signature)
+        # Publish the inventory last so a reader can always find its signature.
+        try:
+            publish(signed, signature)
+            publish(manifest, inventory_file)
+        except BaseException:
+            # A directory sync may have failed after linking. Keep competing files.
+            for source, dest in ((manifest, inventory_file), (signed, signature)):
+                try:
+                    if os.path.samestat(source.stat(), dest.lstat()):
+                        dest.unlink()
+                except FileNotFoundError:
+                    pass
+            fsync_directory(inventory_file.parent)
+            raise
 
 
 def verify_release(artifact, inventory_file, signer, machine=None):

@@ -29,6 +29,13 @@ def rotate(snapshot, old, destination=None, replacement=None):
         raise ValueError("Check the offline database layout")
     if (destination is None) != (replacement is None):
         raise ValueError("Both replacement and destination are required")
+    if replacement is not None:
+        try:
+            replacement.decrypt(old.encrypt(b"rotation-check"))
+        except InvalidToken:
+            pass
+        else:
+            raise ValueError("Replacement must be independent")
     if destination is not None and any(os.path.lexists(str(destination) + suffix)
                                        for suffix in ("", "-wal", "-shm", "-journal")):
         raise ValueError("Use a new private destination")
@@ -73,6 +80,7 @@ def rotate(snapshot, old, destination=None, replacement=None):
                 for table, field in FIELDS:
                     for value, in db.execute(f'SELECT "{field}" FROM "{table}" WHERE "{field}" IS NOT NULL'):  # nosec B608
                         replacement.decrypt(value.encode())
+            path.chmod(0o600)
             with path.open("rb") as stream:
                 os.fsync(stream.fileno())
             os.link(path, destination)
@@ -136,12 +144,6 @@ def main():
         if key.is_symlink() or not key.is_file() or key.stat().st_mode & 0o077 or key.stat().st_size > 128:
             raise ValueError("Use a private Fernet key file")
         replacement = Fernet(key.read_bytes().strip())
-        try:
-            replacement.decrypt(_f().encrypt(b"rotation-check"))
-        except InvalidToken:
-            pass
-        else:
-            raise ValueError("Replacement must be independent")
     print(json.dumps(rotate(args.snapshot, _f(), args.stage, replacement)))
 
 

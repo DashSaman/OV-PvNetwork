@@ -1,4 +1,5 @@
 from contextlib import closing
+import os
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -134,10 +135,15 @@ class RehearsalTests(unittest.TestCase):
                        "VALUES('demo','admin',1,12,?)", (old.encrypt(b"synthetic-value").decode(),))
         digest = sha256(self.copy)
         self.assertFalse(rotate(self.copy, old)["staged"])
+        with self.assertRaisesRegex(ValueError, "independent"):
+            rotate(self.copy, old, after, field_cipher("private-test-key"))
+        self.assertFalse(after.exists())
         with self.assertRaises(InvalidToken):
             rotate(self.copy, replacement, after, old)
         self.assertFalse(after.exists())
         self.assertTrue(rotate(self.copy, old, after, replacement)["staged"])
+        if os.name == "posix":
+            self.assertEqual(after.stat().st_mode & 0o777, 0o600)
         self.assertEqual(digest, sha256(self.copy))
         with closing(sqlite3.connect(after)) as db:
             cipher = db.execute("SELECT totp_secret_encrypted FROM principal_security").fetchone()[0]

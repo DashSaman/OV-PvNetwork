@@ -11,8 +11,9 @@ async function checkAlertContrast(page) {
   const alert = page.getByRole('alert').first();
   await alert.scrollIntoViewIfNeeded();
   const message = (await alert.innerText()).trim().slice(0, 60);
+  const selector = (await alert.getAttribute('id')) === 'login-error' ? '#login-error' : 'p.error-message';
   const samples = (await renderedText(page)).filter(item =>
-    item.selector === 'p.error-message' && item.text.startsWith(message));
+    item.selector === selector && item.text.startsWith(message));
   assert.ok(message && samples.length, 'Expected a visible error message');
   for (const sample of samples) {
     assert.ok(!sample.manual && sample.ratio >= 4.5, 'Error message contrast ' + sample.ratio);

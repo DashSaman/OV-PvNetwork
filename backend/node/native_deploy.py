@@ -127,23 +127,29 @@ def private_key(value, passphrase=None):
 
 
 def connect(host,port,username,password=None,key=None,passphrase=None,fingerprint=None):
-    client=paramiko.SSHClient();configure_ssh_client(client,expected_fingerprint=fingerprint)
-    client.connect(hostname=host,port=port,username=username,password=password or None,
-                   pkey=private_key(key,passphrase) if key else None,
-                   timeout=20,banner_timeout=20,auth_timeout=20,allow_agent=False,look_for_keys=False)
-    return client
+    client=paramiko.SSHClient()
+    try:
+        configure_ssh_client(client,expected_fingerprint=fingerprint)
+        client.connect(hostname=host,port=port,username=username,password=password or None,
+                       pkey=private_key(key,passphrase) if key else None,
+                       timeout=20,banner_timeout=20,auth_timeout=20,allow_agent=False,look_for_keys=False)
+        return client
+    except BaseException:
+        client.close()
+        raise
 
 
 def execute(client, command, payload, report, timeout, secret_values=()):
     transport=client.get_transport()
     if transport is None:raise RuntimeError('SSH transport unavailable')
-    channel=transport.open_session(timeout=20);channel.settimeout(30)
-    # Callers build a fixed, shlex-quoted bootstrap; all user fields travel as stdin JSON.
-    channel.exec_command(command)  # nosec B601
-    if payload:channel.sendall(payload)
-    channel.shutdown_write();deadline=time.monotonic()+timeout
-    buffer='';result=None;error=None
+    channel=transport.open_session(timeout=20)
     try:
+        channel.settimeout(30)
+        # Callers build a fixed, shlex-quoted bootstrap; all user fields travel as stdin JSON.
+        channel.exec_command(command)  # nosec B601
+        if payload:channel.sendall(payload)
+        channel.shutdown_write();deadline=time.monotonic()+timeout
+        buffer='';result=None;error=None
         while not channel.exit_status_ready() or channel.recv_ready() or channel.recv_stderr_ready():
             if time.monotonic()>deadline:raise TimeoutError('node installation timed out; inspect the owned remote transaction before retry')
             if channel.recv_stderr_ready():

@@ -1,4 +1,5 @@
 """Panel API through pinned SSH and verified HTTPS. The guest never runs a shell or starts a VPN."""
+import asyncio
 import base64
 from contextlib import ExitStack
 from datetime import datetime, timedelta, timezone
@@ -13,6 +14,7 @@ import socket
 import ssl
 import tempfile
 import threading
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -29,11 +31,92 @@ from tests.test_node_archive_api import AsgiClient
 from backend import security_ssh
 from backend.auth.auth import get_current_user
 from backend.db.models import Base, Node
-from backend.node import deploy, deploy_probe, tls, tls_binding
+from backend.node import deploy, deploy_probe, native_deploy, tls, tls_binding
 from backend.routers import node
 
 
 HOST = "127.0.0.1"
+
+
+class DeploymentCleanupTests(unittest.TestCase):
+    def test_worker_start_failure_is_terminal(self):
+        data = {"address": HOST, "ssh_password": "synthetic-only"}
+        request = Mock(address=HOST, model_dump=Mock(return_value=data))
+        with tempfile.TemporaryDirectory() as root, patch.object(deploy, "JOB_DIR", Path(root)), \
+                patch.object(deploy, "_jobs", {}), patch.object(node, "threading") as worker:
+            worker.Thread.return_value.start.side_effect = RuntimeError("thread unavailable")
+            with self.assertRaises(node.HTTPException) as error:
+                asyncio.run(node.auto_deploy_node(request, {"type": "main_admin"}))
+            self.assertEqual(error.exception.status_code, 503)
+            self.assertEqual(data["ssh_password"], "")
+            self.assertFalse(deploy._jobs)
+            self.assertEqual([json.loads(f.read_text())["state"] for f in Path(root).glob("*.json")], ["failed"])
+
+    def test_unknown_commit_result_never_triggers_blind_remote_rollback(self):
+        result = SimpleNamespace(address=HOST, api_port=9090, api_key="fixture-key", fingerprint="fixture",
+                                 protocol="udp", ovpn_port=1197, transaction_id="a" * 24)
+        db = Mock()
+        db.query.return_value.filter.return_value.first.return_value = None
+        db.commit.side_effect = RuntimeError("lost database connection")
+        lock = threading.Lock()
+        data = node.AutoNodeDeployRequest(name="Trial", address=HOST, ssh_password="synthetic-only",
+                                          controller_url="https://controller.example.invalid").model_dump()
+        with tempfile.TemporaryDirectory() as root, patch.object(deploy, "JOB_DIR", Path(root)), \
+                patch.object(deploy, "_jobs", {}), patch.object(node, "host_deploy_lock", return_value=lock), \
+                patch.object(node, "SessionLocal", side_effect=[db, RuntimeError("unavailable")]), \
+                patch.object(node, "deploy_node", return_value=result), patch.object(node, "_verify_node_from_panel"), \
+                patch.object(native_deploy, "control") as control:
+            job = deploy.new_deploy_job(HOST)
+            node._run_deploy_job(job, data)
+            db.commit.assert_called_once()
+            control.assert_not_called()
+            self.assertFalse(lock.locked())
+            self.assertEqual(job.state, "failed")
+            record = (Path(root) / (job.id + ".json")).read_text()
+            self.assertIn("registration could not be confirmed", record)
+            self.assertNotIn(result.api_key, record)
+
+    def test_worker_failures_do_not_keep_credentials_or_host_lock(self):
+        for failure in ("busy", "open", "rollback", "close"):
+            with self.subTest(failure=failure), ExitStack() as stack:
+                root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+                stack.enter_context(patch.object(deploy, "JOB_DIR", root))
+                stack.enter_context(patch.object(deploy, "_jobs", {}))
+                lock = threading.Lock()
+                stack.enter_context(patch.object(node, "host_deploy_lock", return_value=lock))
+                db = Mock()
+                session = stack.enter_context(patch.object(node, "SessionLocal", return_value=db))
+                db.query.return_value.filter.return_value.first.return_value = object()
+                if failure == "busy":
+                    lock.acquire()
+                elif failure == "open":
+                    session.side_effect = RuntimeError("session unavailable")
+                else:
+                    getattr(db, failure).side_effect = RuntimeError("cleanup failed")
+                job = deploy.new_deploy_job(HOST)
+                secret_keys = ("ssh_password", "ssh_private_key", "ssh_key_passphrase")
+                data = {"address": HOST, "name": "Trial", **{k: "synthetic-only" for k in secret_keys}}
+                node._run_deploy_job(job, data)
+                self.assertEqual(lock.locked(), failure == "busy")
+                self.assertEqual(job.state, "failed")
+                self.assertTrue(all(data[k] == "" for k in secret_keys))
+                self.assertNotIn("synthetic-only", (root / (job.id + ".json")).read_text())
+
+    def test_failed_ssh_setup_closes_client_and_channel(self):
+        with patch.object(native_deploy.paramiko, "SSHClient") as factory, patch.object(native_deploy, "configure_ssh_client"):
+            client = factory.return_value
+            client.connect.side_effect = OSError("test connection failed")
+            with self.assertRaises(OSError):
+                native_deploy.connect(HOST, 22, "fixture")
+            client.close.assert_called_once()
+        for step in ("exec_command", "sendall", "shutdown_write"):
+            with self.subTest(step=step):
+                client = Mock()
+                channel = client.get_transport.return_value.open_session.return_value
+                getattr(channel, step).side_effect = OSError("test channel interrupted")
+                with self.assertRaises(OSError):
+                    native_deploy.execute(client, "unused", b"fixture", Mock(), 1)
+                channel.close.assert_called_once()
 
 
 def endpoint_certificate(root):

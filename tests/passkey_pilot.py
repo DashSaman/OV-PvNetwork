@@ -31,14 +31,19 @@ def receive():
     return json.loads(input())
 
 
-def enroll(account):
+def enroll(account, *, expect_cancel=False):
     registration = generate_registration_options(
         rp_id=RP, rp_name="PVNetwork isolated pilot", user_name="synthetic-observer",
         user_id=account, authenticator_selection=AuthenticatorSelectionCriteria(user_verification=REQUIRED),
     )
     send(json.loads(options_to_json(registration)))
+    response = receive()
+    if expect_cancel:
+        if response != {"cancelled": True}:
+            raise ValueError("Expected cancelled enrollment")
+        return None
     return verify_registration_response(
-        credential=receive(), expected_challenge=registration.challenge, expected_rp_id=RP,
+        credential=response, expected_challenge=registration.challenge, expected_rp_id=RP,
         expected_origin=ORIGIN, require_user_verification=True,
     )
 
@@ -104,6 +109,11 @@ async def pilot():
 
             previous = None
             for round_number, sign_ins in enumerate((2, 1)):
+                if round_number:
+                    before = db.query(ApiToken).count()
+                    cancelled = enroll(account, expect_cancel=True)
+                    send({"enrolled": cancelled is not None, "issued": db.query(ApiToken).count() != before,
+                          "oldSession": await status(raw)})
                 credential = enroll(account)
                 if credential.credential_id == previous:
                     raise ValueError("Expected a replacement credential")

@@ -74,6 +74,8 @@ Before implementation, record the task and target release here **and commit/push
 
 #### Review queue following PVN-1056
 
+2026-12-30 · Follow-up fixtures verified failed node workers and uncertain registration (PVN-809), independent SQLite replacement keys (PVN-518), failed snapshot rejection (PVN-521), interrupted inventory publication (PVN-824), cancelled replacement enrollment (PVN-504) and 12 keyboard login checks in Chromium, Firefox and WebKit (PVN-938). These checks apply to the review branch only. Production access, backups and release keys were unchanged.
+
 2026-12-30 · The [panel deployment of the base](docs/DEPLOYMENT-v1.0.68.md) excluded this queue. Tests in this review now cover legacy and independent field keys (PVN-518), interrupted and concurrent recovery (PVN-521), rollback on certificate mismatch (PVN-809), cancelled browser authentication (PVN-504) and dual-target inventory checks (PVN-824). The deployed login was checked in Persian and English with forced colors and reduced motion (PVN-938). Independent acceptance remains open for all six.
 
 This branch stages independent proposals on the unmerged 1.0.68 candidate. Review each task separately and cut only one patch per accepted task, in order. The build identifier stays at the base version during evaluation. This branch is not an installable release. No deployment, live migration, credential replacement, external upload, signing with release keys or production cleanup is authorized by this queue.
