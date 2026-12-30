@@ -21,6 +21,7 @@ from backend.routers.anyconnect import (
 from backend.version import __version__
 from backend.panel_redirect import PanelPathTransitionMiddleware
 from backend.operations.history import record_usage_history
+from backend.operations.worker_state import run_once
 from backend.node.archive_store import cleanup as cleanup_node_archives
 from backend.validation_privacy import validation_response
 from backend.audit import AuditMiddleware
@@ -101,8 +102,10 @@ def start_scheduler():
     # ov-usage-sync.timer. Do not run blocking node I/O
     # inside Uvicorn's single asyncio event loop.
 
-    scheduler.add_job(record_usage_history, CronTrigger(minute="*/30"), id="usage_history", replace_existing=True)
-    scheduler.add_job(cleanup_node_archives, 'interval', minutes=5, id='private_node_archives',
+    scheduler.add_job(run_once, CronTrigger(minute="*/30"), args=("history", 1800, record_usage_history),
+                      id="usage_history", replace_existing=True, max_instances=1, coalesce=True)
+    scheduler.add_job(run_once, CronTrigger(minute='*/5'), args=('archives', 300, cleanup_node_archives),
+                      id='private_node_archives',
                       replace_existing=True, max_instances=1, coalesce=True)
 
     scheduler.start()
