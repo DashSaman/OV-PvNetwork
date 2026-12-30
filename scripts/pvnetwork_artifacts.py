@@ -16,9 +16,9 @@ import tomllib
 from urllib.parse import quote
 
 if __package__:
-    from .pvnetwork_lifecycle import fsync_directory, sha256, verify_backup_files, sqlite_restore
+    from .pvnetwork_lifecycle import extract_release, fsync_directory, sha256, verify_backup_files, sqlite_restore
 else:
-    from pvnetwork_lifecycle import fsync_directory, sha256, verify_backup_files, sqlite_restore
+    from pvnetwork_lifecycle import extract_release, fsync_directory, sha256, verify_backup_files, sqlite_restore
 
 
 def fingerprint(value):
@@ -208,11 +208,27 @@ def attest(root, artifact, inventory_file, signer, arch):
     signature = Path(str(inventory_file) + ".sig")
     if os.path.lexists(inventory_file) or os.path.lexists(signature):
         raise ValueError("Use new output names")
+    version = (root / "VERSION").read_text().strip()
+    if not re.fullmatch(r"1\.0\.\d+", version) or artifact.name != f"pvnetwork-panel-v{version}.tar.gz":
+        raise ValueError("Use the release archive matching the checkout version")
+    if artifact.is_symlink() or not artifact.is_file() or artifact.stat().st_size > 128 * 1024**2:
+        raise ValueError("Expected a regular release file within the download limit")
     with tempfile.TemporaryDirectory(dir=inventory_file.parent) as tmp:
+        # Sign a snapshot of the exact archive inspected. A nearby checkout alone
+        # is not evidence that these dependencies were packaged.
+        snapshot = Path(tmp) / artifact.name
+        shutil.copyfile(artifact, snapshot)
+        packaged = Path(tmp) / "packaged"
+        extract_release(snapshot, packaged, version)
+        for lock in ("uv.lock", "node-agent/uv.lock", "frontend/package-lock.json"):
+            if not (packaged / lock).is_file() or sha256(packaged / lock) != sha256(root / lock):
+                raise ValueError("Packaged lockfile does not match the reviewed checkout")
         manifest = Path(tmp) / "inventory.json"
-        manifest.write_text(json.dumps(inventory(root, artifact, arch), sort_keys=True) + "\n")
+        manifest.write_text(json.dumps(inventory(packaged, snapshot, arch), sort_keys=True) + "\n")
         signed = Path(tmp) / "inventory.sig"
         gpg("--local-user", fingerprint(signer), "--output", signed, "--detach-sign", manifest)
+        if sha256(artifact) != sha256(snapshot):
+            raise ValueError("Release changed during signing")
         publish(manifest, inventory_file)
         publish(signed, signature)
 
@@ -227,6 +243,8 @@ def verify_release(artifact, inventory_file, signer, machine=None):
         document = json.loads(manifest.read_text())
         component = document["metadata"]["component"]
         if (not arch or document["bomFormat"] != "CycloneDX" or not document["components"]
+                or not re.fullmatch(r"1\.0\.\d+", component["version"])
+                or artifact.name != f"pvnetwork-panel-v{component['version']}.tar.gz"
                 or component["name"] != artifact.name
                 or component["hashes"] != [{"alg": "SHA-256", "content": sha256(artifact)}]
                 or component["properties"] != [{"name": "pvnetwork:target", "value": arch}]):

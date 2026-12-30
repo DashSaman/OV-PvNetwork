@@ -54,6 +54,8 @@ python scripts/pvnetwork_artifacts.py recover "$SEALED" "$RESTORED_DIR" --signer
 
 **PVN-824**
 
+Use a release archive named `pvnetwork-panel-v<version>.tar.gz`. The signer checks the embedded versions and compares both Python lockfiles and the frontend lockfile against the reviewed checkout. A mismatch stops the process before signing. Budget private temporary space for the archive and its extracted source. AMD64 and ARM64 inventories use separate signatures.
+
 ~~~bash
 python scripts/pvnetwork_artifacts.py attest "$ARTIFACT" "$ARTIFACT.amd64.cdx.json" --signer "$RELEASE_SIGNER" --arch amd64
 python scripts/pvnetwork_artifacts.py verify "$ARTIFACT" "$ARTIFACT.amd64.cdx.json" --signer "$RELEASE_SIGNER"

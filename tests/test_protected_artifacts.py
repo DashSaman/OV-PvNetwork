@@ -1,10 +1,12 @@
 from contextlib import closing
+import io
 import json
 import os
 from pathlib import Path
 import shutil
 import sqlite3
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -83,21 +85,51 @@ class ArtifactTests(unittest.TestCase):
                         artifacts.recover(bundle, target, self.signer, rehearse_postgres=True)
                     self.assertFalse(target.exists())
 
-    @unittest.skipUnless(shutil.which("gpgv") and shutil.which("bash"), "Linux bootstrap tools")
-    def test_signed_installer_refuses_a_mismatched_pin_before_extraction(self):
-        import io
-        import platform
-        import tarfile
+    def release(self, *, change_lock=False):
         project = Path(__file__).resolve().parents[1]
         version = (project / "VERSION").read_text().strip()
         artifact = self.root / ("pvnetwork-panel-v" + version + ".tar.gz")
         with tarfile.open(artifact, "w:gz") as tar:
             metadata = json.dumps({"version": version})
-            for name, value in {"VERSION": version, "manifest.json": metadata, "frontend/package.json": metadata,
-                                "main.py": "# synthetic", "install-local.sh": 'printf ok > "$MARKER"'}.items():
+            contents = {"VERSION": version, "node-agent/VERSION": version, "manifest.json": metadata,
+                        "frontend/package.json": metadata, "main.py": "# synthetic",
+                        "install-local.sh": 'printf ok > "$MARKER"'}
+            for name in ("uv.lock", "node-agent/uv.lock", "frontend/package-lock.json"):
+                contents[name] = (project / name).read_text(encoding="utf-8")
+            if change_lock:
+                contents["node-agent/uv.lock"] += "\n# changed after build\n"
+            for name, value in contents.items():
                 item = tarfile.TarInfo("release/" + name)
-                item.size = len(value)
+                item.size = len(value.encode())
                 tar.addfile(item, io.BytesIO(value.encode()))
+        return artifact
+
+    def test_signed_release_requires_matching_lockfiles_and_architecture(self):
+        project = Path(__file__).resolve().parents[1]
+        artifact = self.release(change_lock=True)
+        with patch.dict(os.environ, GNUPGHOME=str(self.sender)):
+            with self.assertRaisesRegex(ValueError, "lockfile"):
+                artifacts.attest(project, artifact, self.root / "wrong", self.signer, "arm64")
+            self.assertFalse((self.root / "wrong.sig").exists())
+            artifact = self.release()
+            manifests = {}
+            for arch in ("amd64", "arm64"):
+                manifests[arch] = self.root / (arch + ".cdx.json")
+                artifacts.attest(project, artifact, manifests[arch], self.signer, arch)
+        with patch.dict(os.environ, GNUPGHOME=str(self.receiver)):
+            for arch, machine in (("amd64", "x86_64"), ("arm64", "aarch64")):
+                verified = artifacts.verify_release(artifact, manifests[arch], self.signer, machine)
+                self.assertEqual(verified["target"], arch)
+                self.assertGreater(verified["components"], 100)
+            with self.assertRaises(ValueError):
+                artifacts.verify_release(artifact, manifests["arm64"], self.signer, "x86_64")
+
+    @unittest.skipUnless(shutil.which("gpgv") and shutil.which("bash"), "Linux bootstrap tools")
+    def test_signed_installer_refuses_a_mismatched_pin_before_extraction(self):
+        import platform
+        project = Path(__file__).resolve().parents[1]
+        version = (project / "VERSION").read_text().strip()
+        artifact = self.release()
         pin = self.root / "trusted.gpg"
         pin.write_bytes(self.command(self.sender, "--export", self.signer))
         arch = {"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine())
@@ -145,10 +177,11 @@ shutil.copyfile(root / name, sys.argv[sys.argv.index("-o") + 1])
         (source / "RESTORE_TEST_OK").touch()
         (source / "SHA256SUMS").touch()
         bundle = self.root / "encrypted.gpg"
+        release = self.release()
         manifest = self.root / "inventory.json"
         with patch.dict(os.environ, GNUPGHOME=str(self.sender)):
             artifacts.seal(source, bundle, self.signer, self.recipient)
-            artifacts.attest(Path(__file__).resolve().parents[1], bundle, manifest, self.signer, "amd64")
+            artifacts.attest(Path(__file__).resolve().parents[1], release, manifest, self.signer, "amd64")
             self.assertNotIn(b"synthetic recovery", bundle.read_bytes())
             with self.assertRaises(subprocess.CalledProcessError):
                 artifacts.recover(bundle, target, self.signer)
@@ -158,13 +191,13 @@ shutil.copyfile(root / name, sys.argv[sys.argv.index("-o") + 1])
             self.assertFalse(target.exists())
             self.assertTrue(artifacts.recover(bundle, target, self.signer)["sqlite_restore"])
             self.assertEqual(sqlite_fingerprint(target / "database.dump"), metadata["fingerprint"])
-            verified = artifacts.verify_release(bundle, manifest, self.signer, "x86_64")
+            verified = artifacts.verify_release(release, manifest, self.signer, "x86_64")
             self.assertGreater(verified["components"], 100)
             with self.assertRaises(ValueError):
-                artifacts.verify_release(bundle, manifest, self.signer, "aarch64")
-            bundle.write_bytes(bundle.read_bytes() + b"alteration")
+                artifacts.verify_release(release, manifest, self.signer, "aarch64")
+            release.write_bytes(release.read_bytes() + b"alteration")
             with self.assertRaises(ValueError):
-                artifacts.verify_release(bundle, manifest, self.signer, "x86_64")
+                artifacts.verify_release(release, manifest, self.signer, "x86_64")
             manifest.write_text("{}")
             with self.assertRaises(subprocess.CalledProcessError):
-                artifacts.verify_release(bundle, manifest, self.signer, "x86_64")
+                artifacts.verify_release(release, manifest, self.signer, "x86_64")

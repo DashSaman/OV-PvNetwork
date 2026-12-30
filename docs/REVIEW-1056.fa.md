@@ -54,6 +54,8 @@ python scripts/pvnetwork_artifacts.py recover "$SEALED" "$RESTORED_DIR" --signer
 
 **PVN-824**
 
+نام آرشیو باید به شکل `pvnetwork-panel-v<version>.tar.gz` باشد. ابزار پیش از امضا نسخه‌های داخل آرشیو و هر سه فایل قفل وابستگی‌های پایتون و رابط را با نسخهٔ بررسی‌شده مطابقت می‌دهد. برای آرشیو و محتوای استخراج‌شده فضای موقت خصوصی در نظر بگیرید. فهرست‌های AMD64 و ARM64 جداگانه امضا می‌شوند.
+
 ~~~bash
 python scripts/pvnetwork_artifacts.py attest "$ARTIFACT" "$ARTIFACT.amd64.cdx.json" --signer "$RELEASE_SIGNER" --arch amd64
 python scripts/pvnetwork_artifacts.py verify "$ARTIFACT" "$ARTIFACT.amd64.cdx.json" --signer "$RELEASE_SIGNER"
