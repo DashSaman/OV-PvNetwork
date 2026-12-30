@@ -47,6 +47,24 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(inspect_keys(self.copy), inspect_keys(self.snapshot))
         self.assertEqual(before, sha256(self.snapshot))
 
+    def test_history_preview_then_daily_copy(self):
+        from scripts.pvnetwork_history import rollup
+        stage_copy(self.snapshot, self.copy)
+        with closing(sqlite3.connect(self.copy)) as db, db:
+            db.executemany("INSERT INTO usage_history(user_uuid,used,total,sampled_at) VALUES('demo',?,50,?)",
+                           [(7, 100), (2, 86400), (3, 86401), (4, 41 * 86400), (5, 41 * 86400 + 1)])
+        old = sha256(self.copy)
+        preview = rollup(self.copy, 30, now=70 * 86400)
+        self.assertEqual(preview["rows_to_remove"], 2)
+        self.assertFalse(preview["staged"])
+        result = self.copy.with_name("daily.db")
+        rollup(self.copy, 30, result, now=70 * 86400)
+        self.assertEqual(sha256(self.copy), old)
+        with closing(sqlite3.connect(result)) as db:
+            self.assertEqual([(7,), (3,), (4,), (5,)], db.execute("SELECT used FROM usage_history ORDER BY id").fetchall())
+        with self.assertRaises(ValueError):
+            rollup(self.copy, 30, self.copy)
+
     def test_refuses_sidecars_drift_and_overwrites(self):
         marker = self.snapshot.with_name(self.snapshot.name + "-wal")
         marker.touch()
