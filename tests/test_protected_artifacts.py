@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts import pvnetwork_artifacts as artifacts
-from scripts.pvnetwork_lifecycle import sha256, sqlite_fingerprint
+from scripts.pvnetwork_lifecycle import postgres_fingerprint, sha256, sqlite_fingerprint
 
 
 @unittest.skipUnless(shutil.which("gpg") and shutil.which("gpgconf") and os.name == "posix", "offline GPG rehearsal")
@@ -39,6 +39,49 @@ class ArtifactTests(unittest.TestCase):
                      "Temporary fixture <qa@example.invalid>", algorithm, usage, "1d")
         return next(line.split(":")[9] for line in self.command(home, "--with-colons", "--list-keys")
                     .decode().splitlines() if line.startswith("fpr:"))
+
+    @unittest.skipUnless(all(shutil.which(x) for x in ("initdb", "pg_ctl", "psql", "pg_restore", "pg_dump"))
+                         and getattr(os, "geteuid", lambda: 0)() != 0, "isolated, unprivileged PostgreSQL tools")
+    def test_signed_postgres_restore_checks_rows_before_publishing(self):
+        from sqlalchemy import create_engine, text
+        source, target = self.root / "backup", self.root / "recovered"
+        source.mkdir(mode=0o700)
+        with artifacts.rehearsal_cluster() as (url, environment):
+            engine = create_engine(url)
+            try:
+                with engine.begin() as conn:
+                    self.assertIsNone(conn.scalar(text("SELECT inet_server_addr()")))
+                    self.assertFalse(conn.scalar(text("SELECT rolsuper FROM pg_roles WHERE rolname=current_user")))
+                    conn.execute(text("CREATE TABLE fixture AS SELECT i, repeat('x', 240) AS payload "
+                                      "FROM generate_series(1,10000) AS i"))
+                expected = postgres_fingerprint(url)
+                subprocess.run(["pg_dump", "--no-owner", "--no-acl", "-Fc", "-f", source / "database.dump"],
+                               env=environment, check=True, capture_output=True, timeout=30)
+            finally:
+                engine.dispose()
+        self.assertEqual(expected["fixture"]["count"], 10000)
+        for name in ("source.tar.gz", "runtime.tar.gz", "env"):
+            (source / name).write_bytes(b"synthetic recovery data")
+        metadata = {"checksums": {p.name: sha256(p) for p in source.iterdir()},
+                    "database_backend": "postgresql", "format": "pvnetwork-native-backup-v2", "fingerprint": expected}
+        (source / "RESTORE_TEST_OK").touch()
+        (source / "SHA256SUMS").touch()
+        for valid in (False, True):
+            bundle = self.root / f"backup-{valid}.gpg"
+            metadata["fingerprint"]["fixture"]["count"] = 10000 if valid else 9999
+            (source / "metadata.json").write_text(json.dumps(metadata))
+            with patch.dict(os.environ, GNUPGHOME=str(self.sender)):
+                artifacts.seal(source, bundle, self.signer, self.recipient)
+            with patch.dict(os.environ, GNUPGHOME=str(self.receiver), PGHOST="invalid.example.invalid",
+                            PGDATABASE="must_not_be_used", PGSERVICE="must_not_be_used", PGHOSTADDR="192.0.2.1"):
+                if valid:
+                    result = artifacts.recover(bundle, target, self.signer, rehearse_postgres=True)
+                    self.assertTrue(result["postgres_restore"])
+                    self.assertEqual(sha256(target / "database.dump"), metadata["checksums"]["database.dump"])
+                else:
+                    with self.assertRaisesRegex(ValueError, "fingerprint"):
+                        artifacts.recover(bundle, target, self.signer, rehearse_postgres=True)
+                    self.assertFalse(target.exists())
 
     @unittest.skipUnless(shutil.which("gpgv") and shutil.which("bash"), "Linux bootstrap tools")
     def test_signed_installer_refuses_a_mismatched_pin_before_extraction(self):

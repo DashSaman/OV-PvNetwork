@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Offline signed release inventory and signed, encrypted native backup transport."""
 import argparse
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
 import platform
 import re
+import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import tomllib
@@ -74,7 +77,68 @@ def seal(folder, output, signer, recipient):
         publish(sealed, output)
 
 
-def recover(sealed, output, signer):
+@contextmanager
+def rehearsal_cluster():
+    """Run an unprivileged restore in a fresh local cluster with no TCP listeners."""
+    from sqlalchemy.engine import URL
+
+    if os.name != "posix" or os.geteuid() == 0:
+        raise ValueError("Run the rehearsal as an unprivileged account on an isolated recovery host")
+    if not all(shutil.which(x) for x in ("initdb", "pg_ctl", "psql", "pg_restore")):
+        raise ValueError("Add the PostgreSQL server and client tools to PATH")
+    with tempfile.TemporaryDirectory(prefix="pvn-pg-") as home:
+        root = Path(home)
+        if len(os.fsencode(home)) > 80 or not re.fullmatch(r"/[A-Za-z0-9_./-]+", home):
+            raise ValueError("Use a short, private temporary directory")
+        # Discard ambient service, database, password, host and connection options.
+        env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "TMPDIR", "LD_LIBRARY_PATH", "PYTHONHOME")
+               if k in os.environ}
+        env.update(HOME=home, PGHOST=home, PGPORT="5432", PGUSER="pvn_rehearsal", PGDATABASE="pvn_recovery",
+                   PGCONNECT_TIMEOUT="5", PGPASSFILE=os.devnull)
+        data = root / "data"
+
+        def execute(*args, timeout=60):
+            subprocess.run(args, check=True, env=env, stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout)
+
+        execute("initdb", "-D", data, "-U", "pvn_admin", "--auth-local=trust", "--auth-host=reject",
+                "--encoding=UTF8", "--locale=C")
+        control = ["pg_ctl", "-D", data, "-w", "-t", "45"]
+        try:
+            execute(*control, "-l", root / "postgres.log", "-o",
+                    f"-c listen_addresses= -k {home} -p 5432 -c unix_socket_permissions=0700", "start")
+            for statement in ("CREATE ROLE pvn_rehearsal LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE",
+                              "CREATE DATABASE pvn_recovery OWNER pvn_rehearsal"):
+                execute("psql", "-X", "-U", "pvn_admin", "-d", "postgres", "-v", "ON_ERROR_STOP=1",
+                        "-c", statement)
+            url = URL.create("postgresql+psycopg", username=env["PGUSER"], database=env["PGDATABASE"],
+                             host=home, port=5432)
+            yield url, env
+        finally:
+            if (data / "postmaster.pid").exists():
+                execute(*control, "-m", "fast", "stop")
+
+
+def verify_postgres_copy(dump, expected):
+    with rehearsal_cluster() as (_, env):
+        subprocess.run(["pg_restore", "--exit-on-error", "--no-owner", "--no-acl", "--no-tablespaces",
+                        "--no-subscriptions", "--no-publications", "-d", env["PGDATABASE"], dump],
+                       env=env, check=True, timeout=1800, stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # libpq also reads PGSERVICE and PGHOSTADDR for Python connections. Use
+        # the same private environment as pg_restore without changing the caller.
+        check = ("from pvnetwork_lifecycle import postgres_fingerprint; "
+                 "from sqlalchemy.engine import URL; import json, os; "
+                 "url = URL.create('postgresql+psycopg', username=os.environ['PGUSER'], host=os.environ['PGHOST'], "
+                 "port=int(os.environ['PGPORT']), database=os.environ['PGDATABASE']); "
+                 "print(json.dumps(postgres_fingerprint(url)))")
+        result = subprocess.run([sys.executable, "-c", check], cwd=Path(__file__).resolve().parent,
+                                env=env, check=True, timeout=1800, stdin=subprocess.DEVNULL, capture_output=True)
+        if not expected or json.loads(result.stdout) != expected:
+            raise ValueError("Restored database fingerprint mismatch")
+
+
+def recover(sealed, output, signer, *, rehearse_postgres=False):
     # The recovery host has the recovery secret and only the signing public key.
     # Recovery never invokes a shell or the live database restore command.
     if output.exists() or output.is_symlink():
@@ -97,15 +161,20 @@ def recover(sealed, output, signer):
         info, names = backup_files(extracted)
         if names != {path.name for path in extracted.iterdir()}:
             raise ValueError("Unexpected backup files")
+        if rehearse_postgres and info["database_backend"] != "postgresql":
+            raise ValueError("Expected a PostgreSQL backup")
         if info["database_backend"] == "sqlite":
             sqlite_restore(extracted / "database.dump", Path(tmp) / "test.db", info["fingerprint"])
+        elif rehearse_postgres:
+            verify_postgres_copy(extracted / "database.dump", info["fingerprint"])
         elif info["database_backend"] != "postgresql":
             raise ValueError("Unknown backup format")
         output.mkdir(mode=0o700)
         for file in extracted.iterdir():
             publish(file, output / file.name)
         fsync_directory(output.parent)
-        return {"checksums": True, "sqlite_restore": info["database_backend"] == "sqlite"}
+        return {"checksums": True, "sqlite_restore": info["database_backend"] == "sqlite",
+                "postgres_restore": rehearse_postgres}
 
 
 def inventory(root, artifact, arch):
@@ -173,13 +242,17 @@ def main():
     parser.add_argument("--signer", required=True, type=fingerprint)
     parser.add_argument("--recipient", type=fingerprint)
     parser.add_argument("--arch", choices=("amd64", "arm64"))
+    parser.add_argument("--rehearse-postgres", action="store_true",
+                        help="Restore into a temporary local cluster and check every table before writing output")
     args = parser.parse_args()
+    if args.rehearse_postgres and args.action != "recover":
+        parser.error("--rehearse-postgres is only valid for recover")
     source = args.input.resolve(strict=True)
     target = args.output.absolute()
     if args.action == "seal" and args.recipient:
         seal(source, target, args.signer, args.recipient)
     elif args.action == "recover":
-        print(json.dumps(recover(source, target, args.signer)))
+        print(json.dumps(recover(source, target, args.signer, rehearse_postgres=args.rehearse_postgres)))
     elif args.action == "attest" and args.arch:
         attest(Path(__file__).resolve().parents[1], source, target, args.signer, args.arch)
     elif args.action == "verify":

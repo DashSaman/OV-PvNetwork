@@ -45,7 +45,7 @@ python scripts/pvnetwork_field_rotation.py "$CHECKED_DB" --stage "$REKEYED_DB" -
 
 ## Protected backups and build inventory
 
-**PVN-521** requires independently confirmed full GPG fingerprints. Use separate backup signing and recovery keys. Run the recovery command on an isolated recovery host with the recovery secret and only the signer's public key. Plan for private temporary plaintext storage. A verified SQLite restore is included. PostgreSQL still requires a separate native clone restore. Configure and test off-site storage and periodic recovery separately. The tool does not send files.
+**PVN-521** requires independently confirmed full GPG fingerprints. Use separate backup signing and recovery keys. Run the recovery command on an isolated recovery host with the recovery secret and only the signer's public key. Plan for private temporary plaintext storage. A verified SQLite restore is included. For PostgreSQL, add `--rehearse-postgres` to the recovery command on a disposable Linux host as a non-root user. Put matching PostgreSQL server and client tools on PATH and allow space for the restored database. The tool creates a temporary cluster on a private Unix socket, restores as a restricted role and checks each table before returning files. Without this option, PostgreSQL recovery only checks the archive. Configure and test off-site storage and periodic recovery separately. The tool does not send files.
 
 ~~~bash
 python scripts/pvnetwork_artifacts.py seal "$VERIFIED_BACKUP" "$SEALED" --signer "$BACKUP_SIGNER" --recipient "$RECOVERY"
