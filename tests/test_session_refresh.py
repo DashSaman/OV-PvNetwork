@@ -102,7 +102,9 @@ class SessionRefreshTests(unittest.TestCase):
 
     def test_bounded_work_stale_locks_and_limit_reduction(self):
         items = [item(f"user{i}") for i in range(2, 100)]
-        batch(self.db, items)
+        with patch.object(self.db, "commit", wraps=self.db.commit) as commits:
+            batch(self.db, items)
+            self.assertEqual(commits.call_count, 1)
         self.db.execute(update(ActiveSession).values(last_seen=NOW - 30))
         self.db.commit()
         statements = []
@@ -126,6 +128,21 @@ class SessionRefreshTests(unittest.TestCase):
                          items[0]["remote_addr"])
         self.assertEqual(self.db.query(ActiveSession).filter_by(user_uuid="3").one().remote_addr,
                          "127.0.0.1:1234")
+
+    def test_incomplete_recovery_does_not_commit_a_partial_batch(self):
+        original = mirza._refresh_heartbeat
+
+        def fail_second(request, db, node):
+            if request.common_name == "user3-Lab":
+                raise RuntimeError("interrupted recovery")
+            return original(request, db, node)
+
+        with patch.object(mirza, "_refresh_heartbeat", side_effect=fail_second):
+            with self.assertRaises(RuntimeError):
+                batch(self.db, [item("user2"), item("user3")])
+        self.db.close()  # FastAPI dependency teardown rolls back the transaction.
+        with Session(self.engine) as db:
+            self.assertEqual(db.query(ActiveSession).count(), 0)
 
     @unittest.skipUnless(all(shutil.which(x) for x in ("initdb", "pg_ctl", "psql", "pg_restore"))
                          and getattr(os, "geteuid", lambda: 0)() != 0, "disposable PostgreSQL required")
@@ -159,5 +176,28 @@ class SessionRefreshTests(unittest.TestCase):
                     with patch.object(mirza, "_refresh_heartbeat", side_effect=AssertionError("slow path")):
                         batch(db, [active], KEY if lock.node_id == 1 else "test-other")
                     self.assertEqual(db.query(ActiveSession).count(), 1)
+
+                # Both batches renew a live unlimited lease and compete to
+                # recover a one-device account. Their input order is reversed.
+                with Session(engine, expire_on_commit=False) as db:
+                    batch(db, [item("user2")])
+                    batch(db, [item("user2", node="Beta")], "test-other")
+                mixed = threading.Barrier(2)
+
+                def recover(pair):
+                    node, key = pair
+                    requests = [item("user2", node=node), item("user5", node=node)]
+                    if node == "Beta":
+                        requests.reverse()
+                    with Session(engine, expire_on_commit=False) as db:
+                        mixed.wait(timeout=10)
+                        response = batch(db, requests, key)
+                        self.assertEqual(response["results"], [dict(r, status=200) for r in requests])
+
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    list(pool.map(recover, [("Lab", KEY), ("Beta", "test-other")]))
+                with Session(engine) as db:
+                    self.assertEqual(db.query(ActiveSession).filter_by(user_uuid="2").count(), 2)
+                    self.assertEqual(db.query(ActiveSession).filter_by(user_uuid="5").count(), 1)
             finally:
                 engine.dispose()

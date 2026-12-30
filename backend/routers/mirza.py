@@ -1107,10 +1107,14 @@ def global_session_heartbeat(
     )
 
     _ensure_session_table(db)
-    return _refresh_heartbeat(request, db, node)
+    result = _refresh_heartbeat(request, db, node)
+    db.commit()
+    return result
 
 
 def _refresh_heartbeat(request, db, node):
+    # The caller owns the transaction. Expected client errors occur before
+    # the first write. Any database failure aborts the complete request.
     user = _resolve_session_user(db, node, request.common_name, enforce_limits=False)
 
     now = int(_session_time.time())
@@ -1145,9 +1149,6 @@ def _refresh_heartbeat(request, db, node):
 
 
     if locked_user is None:
-
-        db.rollback()
-
         raise _SessionHTTPException(
             status_code=404,
             detail="User not found",
@@ -1162,9 +1163,6 @@ def _refresh_heartbeat(request, db, node):
 
 
     if device_limit < 0:
-
-        db.rollback()
-
         raise _SessionHTTPException(
             status_code=500,
             detail="Invalid device limit",
@@ -1453,9 +1451,6 @@ def _refresh_heartbeat(request, db, node):
     )
 
 
-    db.commit()
-
-
     return {
         "success": True,
 
@@ -1504,7 +1499,6 @@ def global_session_heartbeat_batch(
     node = _get_session_node(db, node_key)
     _ensure_session_table(db)
     refreshed = refresh_existing(db, node, request.sessions, int(_session_time.time()), _SESSION_TTL)
-    db.commit()
     results = []
     for index, item in enumerate(request.sessions):
         code = 200
@@ -1514,12 +1508,12 @@ def global_session_heartbeat_batch(
             try:
                 _refresh_heartbeat(item, db, node)
             except _SessionHTTPException as exc:
-                db.rollback()
-                if exc.status_code not in {403, 404, 409, 422}:
+                if exc.status_code not in {403, 404, 422}:
                     raise
                 code = exc.status_code
         results.append({"common_name": item.common_name, "remote_addr": item.remote_addr,
                         "status": code})
+    db.commit()
     return {"success": True, "results": results}
 
 

@@ -15,7 +15,8 @@ def refresh_existing(db, node, items, now, ttl):
              if item.common_name.endswith(suffix) and len(item.common_name) > len(suffix)}
     if not names:
         return set()
-    # Take the same user locks as acquire, always in UUID order across nodes.
+    # Lock both live and recovery candidates before any writes. Acquire uses
+    # the same user locks. UUID ordering is independent of node input order.
     # SQLite serializes writers. The conditional UPDATE below never inserts.
     rows = db.execute(select(User.name, User.uuid, User.device_limit)
                       .where(User.name.in_(set(names.values())), User.uuid.is_not(None))

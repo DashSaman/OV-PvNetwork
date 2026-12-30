@@ -2,7 +2,6 @@
 import concurrent.futures
 import http.client
 import json
-import subprocess
 import socket
 import urllib.error
 import urllib.request
