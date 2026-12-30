@@ -16,6 +16,25 @@ class DiagnosticLog(RotatingFileHandler):
             return os.open(path, flags | getattr(os, "O_NOFOLLOW", 0), 0o600)
         return open(self.baseFilename, self.mode, encoding=self.encoding, errors="backslashreplace", opener=private)
 
+    def format(self, record):
+        value = super().format(record)
+        if self.maxBytes <= 0:
+            return value
+        limit = max(0, self.maxBytes - len(self.terminator.encode("utf-8")))
+        encoded = value.encode("utf-8", errors="backslashreplace")
+        if len(encoded) > limit:
+            return encoded[:max(0, limit - 3)].decode("utf-8", errors="ignore") + "." * min(3, limit)
+        return encoded.decode("utf-8")
+
+    def shouldRollover(self, record):
+        if self.stream is None:
+            self.stream = self._open()
+        # tell() may lag behind a second writer, and UTF-8 bytes differ from characters.
+        size = os.fstat(self.stream.fileno()).st_size
+        return self.maxBytes > 0 and size > 0 and (
+            size + len((self.format(record) + self.terminator).encode("utf-8")) > self.maxBytes
+        )
+
     def emit(self, record):
         if os.name != "posix":
             return super().emit(record)

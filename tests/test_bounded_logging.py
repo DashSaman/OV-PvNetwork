@@ -19,11 +19,14 @@ class DiagnosticTests(unittest.TestCase):
                 self.assertEqual(['line\n'] * 10, logger.get_10_logs())
                 handlers = [logger.DiagnosticLog(path, maxBytes=128, backupCount=3, delay=True) for _ in range(2)]
                 try:
+                    handlers[0].emit(logging.makeLogRecord({'msg': 'آزمایش' * 100}))
+                    self.assertLessEqual(path.stat().st_size, 128)
                     for n in range(180):
                         handlers[n % 2].emit(logging.makeLogRecord({'msg': 'test-message-' + str(n)}))
                 finally:
                     for handler in handlers:
                         handler.close()
                 self.assertEqual(len(list(Path(tmp).glob('*'))), 4)
-                self.assertTrue(all(p.stat().st_size <= 128 for p in Path(tmp).iterdir()))
+                for generation in Path(tmp).iterdir():
+                    self.assertLessEqual(generation.stat().st_size, 128, generation.name)
                 self.assertEqual('test-message-179\n', logger.get_10_logs()[-1])
