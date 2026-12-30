@@ -69,6 +69,7 @@ const UserManagement = () => {
     localStorage.getItem('ov-users-sort-mode') || 'newest'
   );
   const listParams = useRef({});
+  const legacyList = useRef(false);
   const refreshResellerProfile = async () => {
     if (userRole !== 'admin') return;
     try {
@@ -93,6 +94,7 @@ const UserManagement = () => {
       if (!response.data.success || !Array.isArray(received)) {
         throw new Error(t('feature.loadFailed'));
       }
+      legacyList.current = Array.isArray(payload);
       setRemotePage(Array.isArray(payload) ? null : { page: payload.page, matches: payload.matches, stats: payload.stats });
       if (payload?.page && payload.page !== listParams.current.page) setCurrentPage(payload.page);
       setUsers(previousPresence !== latestPresence.current
@@ -206,7 +208,14 @@ const UserManagement = () => {
   }, []);
   useEffect(() => {
     listParams.current = { page: currentPage, page_size: ITEMS_PER_PAGE, search: query, sort: sortMode };
-    const stopUsers = startVisiblePolling(() => fetchUsers(false, true), 30000);
+    let localChange = legacyList.current;
+    const stopUsers = startVisiblePolling(() => {
+      if (localChange) {
+        localChange = false;
+        return undefined;
+      }
+      return fetchUsers(false, true);
+    }, 30000);
     return () => {
       stopUsers();
       listRequest.current?.abort();

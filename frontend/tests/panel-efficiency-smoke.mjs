@@ -169,7 +169,7 @@ async function firstList() {
     }
     return route.fulfill({ json: ok([]) });
   });
-  const request = page.waitForRequest('**/api/users/');
+  const request = page.waitForRequest(request => new URL(request.url()).pathname === '/api/users/');
   await page.goto(baseUrl + '/users');
   await request;
   const view = page.locator('#users-view');
