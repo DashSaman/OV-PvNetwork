@@ -104,7 +104,7 @@ jobs:
       - name: Unit and governance tests
         run: python3 -m unittest discover -s tests -v
 
-      - name: Rehearse signed PostgreSQL recovery on a private Unix socket
+      - name: Rehearse signed recovery and snapshot reconciliation on private PostgreSQL sockets
         run: |
           PG_BIN=$(find /usr/lib/postgresql -name initdb -type f -executable -printf '%h\n' | sort -V | tail -1)
           test -n "$PG_BIN"
@@ -113,7 +113,8 @@ jobs:
           command -v gpg
           command -v gpgconf
           PATH="$PG_BIN:$PATH" python3 -m unittest -v \
-            tests.test_protected_artifacts.ArtifactTests.test_signed_postgres_restore_checks_rows_before_publishing
+            tests.test_protected_artifacts.ArtifactTests.test_signed_postgres_restore_checks_rows_before_publishing \
+            tests.test_snapshot_batch.SnapshotBatchTests.test_postgres_scoped_snapshot
 
       - name: Root-owned adoption fixtures in disposable runner
         # These fixtures write only private temporary files; all service commands

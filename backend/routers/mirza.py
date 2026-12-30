@@ -570,6 +570,7 @@ from pydantic import (
     BaseModel as _SessionBaseModel,
     Field as _SessionField,
 )
+from sqlalchemy import bindparam as _session_bindparam
 from sqlalchemy import text as _session_text
 from sqlalchemy.orm import Session as _SessionDB
 
@@ -1515,76 +1516,41 @@ async def global_session_snapshot(
         for item in request.sessions
     }
 
-    rows = (
-        db.execute(
-            _session_text(
-                """
-                SELECT
-                    session_id,
-                    common_name,
-                    remote_addr,
-                    acquired_at
-                FROM active_sessions
-                WHERE node_id = :node_id
-                """
-            ),
-            {
-                "node_id": node.id,
-            },
-        )
-        .mappings()
-        .all()
+    rows = db.execute(
+        _session_text(
+            "SELECT session_id, common_name, remote_addr, acquired_at FROM active_sessions "
+            "WHERE node_id = :node_id"
+        ),
+        {"node_id": node.id},
     )
+    refresh, prune = [], []
+    for session_id, name, remote, acquired in rows:
+        if (name, remote) in live_identities:
+            refresh.append(session_id)
+        elif acquired <= grace_cutoff:
+            prune.append(session_id)
 
-    refreshed = 0
-    pruned = 0
+    # Keep below SQLite's historical bind limit. Check node and acquisition
+    # time again at write time in case a lock was replaced after the SELECT.
+    def apply_batches(statement, ids, **values):
+        batch = statement.bindparams(_session_bindparam("ids", expanding=True))
+        affected = 0
+        for offset in range(0, len(ids), 500):
+            result = db.execute(batch, {"node_id": node.id, "now": now,
+                                        "ids": ids[offset:offset + 500], **values})
+            affected += result.rowcount
+        return affected
 
-    for row in rows:
-        identity = (
-            str(row["common_name"]),
-            str(row["remote_addr"]),
-        )
-
-        if identity in live_identities:
-            result = db.execute(
-                _session_text(
-                    """
-                    UPDATE active_sessions
-                    SET last_seen = :now
-                    WHERE node_id = :node_id
-                      AND session_id = :session_id
-                    """
-                ),
-                {
-                    "now": now,
-                    "node_id": node.id,
-                    "session_id": row["session_id"],
-                },
-            )
-            refreshed += int(
-                result.rowcount or 0
-            )
-            continue
-
-        if int(row["acquired_at"]) > grace_cutoff:
-            continue
-
-        result = db.execute(
-            _session_text(
-                """
-                DELETE FROM active_sessions
-                WHERE node_id = :node_id
-                  AND session_id = :session_id
-                """
-            ),
-            {
-                "node_id": node.id,
-                "session_id": row["session_id"],
-            },
-        )
-        pruned += int(
-            result.rowcount or 0
-        )
+    refreshed = apply_batches(
+        _session_text("UPDATE active_sessions SET last_seen = :now "
+                      "WHERE node_id = :node_id AND session_id IN :ids AND last_seen <= :now"),
+        refresh,
+    )
+    pruned = apply_batches(
+        _session_text("DELETE FROM active_sessions WHERE node_id = :node_id AND session_id IN :ids "
+                      "AND acquired_at <= :grace AND last_seen <= :now"),
+        prune, grace=grace_cutoff,
+    )
 
     active_count = int(
         db.execute(
