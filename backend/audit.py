@@ -64,6 +64,9 @@ class AuditMiddleware(BaseHTTPMiddleware):
             response.headers["X-Request-ID"] = request_id
             return response
         finally:
+            if request.url.path.startswith("/api/"):
+                from backend.operations.diagnostics import observe
+                observe("api", start, status)
             if (
                 request.method in {"POST", "PUT", "PATCH", "DELETE"}
                 and request.url.path.startswith("/api")

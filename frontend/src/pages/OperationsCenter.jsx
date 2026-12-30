@@ -44,6 +44,7 @@ function UsageChart({
     </div>;
 }
 export default function OperationsCenter() {
+  const [report, setReport] = useState(null);
   const [dashboard, setDashboard] = useState(null);
   const [audit, setAudit] = useState([]);
   const [uuids, setUuids] = useState('');
@@ -70,6 +71,9 @@ export default function OperationsCenter() {
       ]);
       setDashboard(dashboardResponse.data.data);
       setAudit(auditResponse.data.data || []);
+      const diagnostics = await apiClient.get('/operations/diagnostics').catch(() => null);
+      const snapshot = diagnostics?.data?.data;
+      setReport(snapshot?.disk && snapshot?.api && snapshot?.node ? snapshot : null);
     } catch (exception) {
       setError(errorText(exception));
     } finally {
@@ -176,6 +180,36 @@ export default function OperationsCenter() {
           {t('retry', 'Refresh')}
         </button>
       </div>
+
+      {report && <section className="monitor-form" aria-labelledby="health-heading">
+        <h3 id="health-heading">{t('health.summary')}</h3>
+        <p role={report.disk.level === 'ok' ? 'status' : 'alert'}>
+          {t(report.storage === 'database' ? 'health.dbDisk' : 'health.panelDisk')} <bdi>{report.disk.used_percent}%</bdi>
+          {' · '}{t('backup.free')} <bdi>{gb(report.disk.free_bytes)}</bdi>
+          {report.disk.level !== 'ok' && <strong> · {t('health.warning')}</strong>}
+        </p>
+        <p>{t('health.history', { count: report.history_rows_per_day })}{' · '}
+          {report.disk.bytes_per_day == null ? t('health.collecting') :
+            t('health.growth', { value: gb(report.disk.bytes_per_day) })}
+          {report.disk.days_left != null && <> · {t('health.days', { days: report.disk.days_left })}</>}
+        </p>
+        <p>{t('health.memory')} <bdi>{Math.round(report.memory_bytes / 1048576)} MiB</bdi></p>
+        {['api', 'node'].map(key => <p key={key}>
+          <b>{key === 'api' ? 'API' : t('health.nodes')}</b>{' · '}
+          {t('health.samples', report[key])} · <bdi>p95 {report[key].p95_ms ?? '—'} ms · p99 {report[key].p99_ms ?? '—'} ms</bdi>
+        </p>)}
+        <details><summary>{t('health.guide')}</summary><ol>
+          <li>{t('health.verify')}</li><li>{t('health.connect')}</li><li>{t('health.network')}</li>
+        </ol></details>
+        <button type="button" className="btn" onClick={() => {
+          const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = 'pvnetwork-diagnostics.json';
+          link.click();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }}>{t('health.export')}</button>
+      </section>}
 
       <OpenVpnTunnelControls />
 
