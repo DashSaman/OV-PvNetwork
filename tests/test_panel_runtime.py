@@ -19,13 +19,12 @@ import jwt
 from fastapi import HTTPException
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 from starlette.requests import Request
 from starlette.responses import Response
 
 from backend import audit, security_core, security_middleware as guard
 from backend.auth import auth
-from backend.db.engine import Base
+from backend.db.engine import Base, _build_engine_options
 from backend.db.models import Admin, AuditLog, PrincipalSecurity, RecoveryCode, UsageHistory, User
 from backend.operations import history, live_presence, server_info, user_live_rates
 from backend.routers import admins, fleet, security, setting, users
@@ -41,7 +40,12 @@ def request(path="/api/login"):
 
 class PanelRuntimeTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        self.engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+        # Concurrent dashboard workers need separate connections to the same DB.
+        # A StaticPool on :memory: shares a single SQLite handle across threads.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        url = "sqlite:///" + (Path(tmp.name) / "panel.db").as_posix()
+        self.engine = create_engine(url, **_build_engine_options(url))
         self.addCleanup(self.engine.dispose)
         Base.metadata.create_all(self.engine)
         self.Session = sessionmaker(bind=self.engine, expire_on_commit=False)
@@ -52,6 +56,8 @@ class PanelRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.db.commit()
 
     async def test_cold_dashboard_requests_share_one_sample_but_not_reseller_scope(self):
+        with self.engine.connect() as first, self.engine.connect() as second:
+            self.assertIsNot(first.connection.driver_connection, second.connection.driver_connection)
         calls = 0
 
         async def sample():
