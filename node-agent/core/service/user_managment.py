@@ -5,6 +5,7 @@ import csv
 import sys
 import importlib.util
 import stat
+from threading import Lock
 from functools import lru_cache, wraps
 from pathlib import Path
 
@@ -375,13 +376,22 @@ async def download_ovpn_file(name: str) -> str | None:
     )
     return None
 
-def get_users_usage() -> UsersUsage | None:
-    if settings.accounting_file:
-        from core.service.accounting import UsageLedger,status_samples
-        ledger=UsageLedger(settings.accounting_file)
+_sample_lock = Lock()
+
+
+def sample_user_usage():
+    """Persist final and active counters. Only explicit reports need history."""
+    from core.service.accounting import UsageLedger, status_samples
+    with _sample_lock:
+        ledger = UsageLedger(settings.accounting_file)
         ledger.consume_spool(settings.accounting_spool_dir)
         ledger.observe(status_samples(settings.openvpn_status_file))
-        totals=ledger.totals()
+        return ledger
+
+
+def get_users_usage() -> UsersUsage | None:
+    if settings.accounting_file:
+        totals = sample_user_usage().totals()
         return UsersUsage(**totals) if totals['users'] else None
     users = {}
     users_rx = {}
@@ -397,7 +407,7 @@ def get_users_usage() -> UsersUsage | None:
         line = line.strip()
         if line.startswith(("CLIENT_LIST,", "CLIENT_LIST\t")):
             parts = next(csv.reader([line], delimiter="\t" if "\t" in line else ","))
-            if len(parts) < 7 or not _pvnetwork_safe_name(parts[1]):
+            if len(parts) < 7 or parts[1] == "UNDEF" or not _pvnetwork_safe_name(parts[1]):
                 continue
             username = parts[1]
             try:

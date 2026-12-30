@@ -148,24 +148,23 @@ def _pvnetwork_openvpn_online_snapshot():
         ) as status_file:
 
             for raw in status_file:
-                if not raw.startswith("CLIENT_LIST,"):
+                if not raw.startswith(("CLIENT_LIST,", "CLIENT_LIST\t")):
                     continue
 
                 parts = raw.rstrip(
                     "\r\n"
-                ).split(",")
+                ).split("\t" if "\t" in raw else ",")
 
                 if len(parts) < 2:
                     continue
 
                 common_name = parts[1].strip()
 
-                sessions += 1
-
                 if (
                     common_name
                     and common_name != "UNDEF"
                 ):
+                    sessions += 1
                     common_names.add(
                         common_name
                     )
@@ -279,9 +278,27 @@ async def rollback_configuration(transaction_id:str,api_key:str=Depends(check_ap
     return ResponseModel(success=True,msg='Native configuration rollback resolved',data=result)
 
 
+_usage_task = None
+
+
+def _usage_finished(task):
+    global _usage_task
+    if _usage_task is task:
+        _usage_task = None
+    if not task.cancelled():
+        task.exception()  # A cancelled HTTP waiter may have left the task running.
+
+
 @router.get("/usage", response_model=ResponseModel)
 async def get_all_user_usage(api_key: str = Depends(check_api_key)):
-    usages = get_users_usage()
+    # Share overlapping reads only. A later request always samples again.
+    global _usage_task
+    loop = asyncio.get_running_loop()
+    task = _usage_task
+    if task is None or task.get_loop() is not loop or task.done():
+        task = _usage_task = loop.create_task(asyncio.to_thread(get_users_usage))
+        task.add_done_callback(_usage_finished)
+    usages = await asyncio.shield(task)
     if usages:
         return ResponseModel(success=True, msg="Latest user usage received", data=usages) 
     return ResponseModel(success=True, msg="No user is using it.",)

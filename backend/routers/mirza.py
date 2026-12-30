@@ -570,6 +570,7 @@ from pydantic import (
     BaseModel as _SessionBaseModel,
     Field as _SessionField,
 )
+from sqlalchemy import bindparam as _session_bindparam
 from sqlalchemy import text as _session_text
 from sqlalchemy.orm import Session as _SessionDB
 
@@ -610,6 +611,10 @@ class _GlobalSessionSnapshotRequest(_SessionBaseModel):
     )
 
 
+class _HeartbeatBatch(_SessionBaseModel):
+    sessions: list[_GlobalSessionRequest] = _SessionField(min_length=1, max_length=100)
+
+
 def _ensure_session_table(db: _SessionDB) -> None:
     """
     Compatibility bootstrap.
@@ -618,6 +623,17 @@ def _ensure_session_table(db: _SessionDB) -> None:
     here allows the integration to fail safely if the
     session table is ever missing on a fresh environment.
     """
+
+    if db.get_bind().dialect.name == "postgresql":
+        # Even CREATE INDEX IF NOT EXISTS takes a SHARE lock on PostgreSQL.
+        # Concurrent heartbeats would then deadlock when upgrading to a
+        # writer or waiting for the user row. Alembic owns existing tables.
+        exists = _session_text("SELECT to_regclass('active_sessions') IS NOT NULL")
+        if db.scalar(exists):
+            return
+        db.execute(_session_text("SELECT pg_advisory_xact_lock(1057, 1)"))
+        if db.scalar(exists):
+            return
 
     db.execute(
         _session_text(
@@ -1066,7 +1082,7 @@ async def global_session_acquire(
 
 
 @router.post("/session/heartbeat")
-async def global_session_heartbeat(
+def global_session_heartbeat(
     request: _GlobalSessionRequest,
     db: _SessionDB = _SessionDepends(
         _session_get_db
@@ -1090,14 +1106,12 @@ async def global_session_heartbeat(
         node_key,
     )
 
-    user = _resolve_session_user(
-        db,
-        node,
-        request.common_name,
-        enforce_limits=False,
-    )
-
     _ensure_session_table(db)
+    return _refresh_heartbeat(request, db, node)
+
+
+def _refresh_heartbeat(request, db, node):
+    user = _resolve_session_user(db, node, request.common_name, enforce_limits=False)
 
     now = int(_session_time.time())
     cutoff = now - _SESSION_TTL
@@ -1478,8 +1492,39 @@ async def global_session_heartbeat(
     }
 
 
+@router.post("/session/heartbeat-batch")
+def global_session_heartbeat_batch(
+    request: _HeartbeatBatch,
+    db: _SessionDB = _SessionDepends(_session_get_db),
+    node_key: str = _SessionDepends(node_key_header),
+):
+    """Authenticate once. A missing batch item never signals a disconnect."""
+    from backend.operations.session_refresh import refresh_existing
+
+    node = _get_session_node(db, node_key)
+    _ensure_session_table(db)
+    refreshed = refresh_existing(db, node, request.sessions, int(_session_time.time()), _SESSION_TTL)
+    db.commit()
+    results = []
+    for index, item in enumerate(request.sessions):
+        code = 200
+        if index not in refreshed:
+            # Missing, stale, unauthorized and over-limit sessions use the
+            # existing per-user locking, recovery and pruning semantics.
+            try:
+                _refresh_heartbeat(item, db, node)
+            except _SessionHTTPException as exc:
+                db.rollback()
+                if exc.status_code not in {403, 404, 409, 422}:
+                    raise
+                code = exc.status_code
+        results.append({"common_name": item.common_name, "remote_addr": item.remote_addr,
+                        "status": code})
+    return {"success": True, "results": results}
+
+
 @router.post("/session/snapshot")
-async def global_session_snapshot(
+def global_session_snapshot(
     request: _GlobalSessionSnapshotRequest,
     db: _SessionDB = _SessionDepends(
         _session_get_db
@@ -1515,76 +1560,41 @@ async def global_session_snapshot(
         for item in request.sessions
     }
 
-    rows = (
-        db.execute(
-            _session_text(
-                """
-                SELECT
-                    session_id,
-                    common_name,
-                    remote_addr,
-                    acquired_at
-                FROM active_sessions
-                WHERE node_id = :node_id
-                """
-            ),
-            {
-                "node_id": node.id,
-            },
-        )
-        .mappings()
-        .all()
+    rows = db.execute(
+        _session_text(
+            "SELECT session_id, common_name, remote_addr, acquired_at FROM active_sessions "
+            "WHERE node_id = :node_id"
+        ),
+        {"node_id": node.id},
     )
+    refresh, prune = [], []
+    for session_id, name, remote, acquired in rows:
+        if (name, remote) in live_identities:
+            refresh.append(session_id)
+        elif acquired <= grace_cutoff:
+            prune.append(session_id)
 
-    refreshed = 0
-    pruned = 0
+    # Keep below SQLite's historical bind limit. Check node and acquisition
+    # time again at write time in case a lock was replaced after the SELECT.
+    def apply_batches(statement, ids, **values):
+        batch = statement.bindparams(_session_bindparam("ids", expanding=True))
+        affected = 0
+        for offset in range(0, len(ids), 500):
+            result = db.execute(batch, {"node_id": node.id, "now": now,
+                                        "ids": ids[offset:offset + 500], **values})
+            affected += result.rowcount
+        return affected
 
-    for row in rows:
-        identity = (
-            str(row["common_name"]),
-            str(row["remote_addr"]),
-        )
-
-        if identity in live_identities:
-            result = db.execute(
-                _session_text(
-                    """
-                    UPDATE active_sessions
-                    SET last_seen = :now
-                    WHERE node_id = :node_id
-                      AND session_id = :session_id
-                    """
-                ),
-                {
-                    "now": now,
-                    "node_id": node.id,
-                    "session_id": row["session_id"],
-                },
-            )
-            refreshed += int(
-                result.rowcount or 0
-            )
-            continue
-
-        if int(row["acquired_at"]) > grace_cutoff:
-            continue
-
-        result = db.execute(
-            _session_text(
-                """
-                DELETE FROM active_sessions
-                WHERE node_id = :node_id
-                  AND session_id = :session_id
-                """
-            ),
-            {
-                "node_id": node.id,
-                "session_id": row["session_id"],
-            },
-        )
-        pruned += int(
-            result.rowcount or 0
-        )
+    refreshed = apply_batches(
+        _session_text("UPDATE active_sessions SET last_seen = :now "
+                      "WHERE node_id = :node_id AND session_id IN :ids AND last_seen <= :now"),
+        refresh,
+    )
+    pruned = apply_batches(
+        _session_text("DELETE FROM active_sessions WHERE node_id = :node_id AND session_id IN :ids "
+                      "AND acquired_at <= :grace AND last_seen <= :now"),
+        prune, grace=grace_cutoff,
+    )
 
     active_count = int(
         db.execute(

@@ -1,5 +1,7 @@
 # PVNetwork
 
+**[v1.0.69 candidate · PVN-1057](docs/RELEASE-NOTES-v1.0.69.md)** Compared with v1.0.68, native nodes now persist counters without reading the whole history every second. Compatible panels refresh up to 100 connections per request. Existing agents can keep using the single-session endpoint. [Monitoring guide and screenshots](docs/UI-GUIDE.md#candidate-68)
+
 **[v1.0.68 candidate · PVN-1056](docs/RELEASE-NOTES-v1.0.68.md)** The login page loads less JavaScript. Live views pause background reads in hidden tabs. You can enter a recovery code and explicitly save how long to keep backups. The install command still points to the published version.
 
 **[First-run HTTPS results and screenshots](docs/LAB-INSTALL.fa.md#https)** · A minimal Ubuntu 24.04 host installed Python automatically, completed public TLS in one run and opened the login page from the domain root.
