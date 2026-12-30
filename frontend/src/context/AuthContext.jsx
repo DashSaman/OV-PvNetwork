@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext, useCallback } from 'react';
 import apiClient from '../services/api';
+import { t } from '../i18n';
 
 const AuthContext = createContext(null);
 
@@ -94,9 +95,7 @@ export const AuthProvider = ({ children }) => {
         await apiClient.post('/logout', null, { skipUnauthorizedReload: true, timeout: 5000 });
       } catch (error) {
         if (error.response?.status !== 401) {
-          window.alert(document.documentElement.lang === 'fa'
-            ? 'خروج تأیید نشد. اتصال را بررسی کنید و دوباره تلاش کنید.'
-            : 'Sign out was not confirmed. Check your connection and try again.');
+          window.alert(t('session.logoutFailed'));
           return;
         }
       }

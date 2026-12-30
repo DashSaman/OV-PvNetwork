@@ -1,4 +1,5 @@
 {
+  "session.logoutFailed": "Sign out was not confirmed. Check your connection and try again.",
   "session.title": "Browser sessions",
   "session.help": "New HTTPS sign-ins on this panel. Older bearer tokens and API keys are separate.",
   "session.load": "Show active sessions",
