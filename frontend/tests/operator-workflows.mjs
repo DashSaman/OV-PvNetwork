@@ -62,6 +62,19 @@ const panel = async (language, width, theme) => {
     assert.equal(await page.getByText('restoring_database', { exact: false }).count(), 0);
     await navigate('/security', 'select:has(option[value="365"])');
     await page.getByText('Observer', { exact: false }).first().waitFor();
+    const table = page.locator('[role="region"][aria-labelledby="api-token-heading"]');
+    assert.equal(await table.evaluate(el => el.tabIndex), 0);
+    if (width === 360 && ['en', 'fa'].includes(language)) {
+      await table.focus();
+      assert.ok(await table.evaluate(el => document.activeElement === el));
+      const { scrollable, rtl } = await table.evaluate(el => ({
+        scrollable: el.scrollWidth > el.clientWidth, rtl: getComputedStyle(el).direction === 'rtl',
+      }));
+      if (scrollable) {
+        await page.keyboard.press(rtl ? 'ArrowLeft' : 'ArrowRight');
+        await page.waitForFunction(() => Math.abs(document.querySelector('[aria-labelledby="api-token-heading"]').scrollLeft) > 0);
+      }
+    }
     if (!['en', 'fa'].includes(language)) return;
     if (language === 'en') {
       await page.getByRole('button', { name: 'Show active sessions' }).press('Enter');

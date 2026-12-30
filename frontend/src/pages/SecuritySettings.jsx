@@ -339,7 +339,7 @@ export default function SecuritySettings() {
     </section>
 
     <section className="monitor-form">
-      <h3>{t('ui.731c458c5b55')}</h3>
+      <h3 id="api-token-heading">{t('ui.731c458c5b55')}</h3>
       <input maxLength={128} aria-label={t('ui.6e84ac10f830')} value={name} placeholder={t('ui.6e84ac10f830')} onChange={event => setName(event.target.value)}/>
       <label>{t('api.duration')}
         <select value={validDays} onChange={event => setValidDays(Number(event.target.value))}>
@@ -353,7 +353,7 @@ export default function SecuritySettings() {
       <button type="button" className="btn" disabled={Boolean(busy) || !name || !selectedScopes.length} onClick={createToken}>{t('ui.2d2f4541d99c')}</button>
       {token && <><textarea aria-label={t('api.once')} readOnly value={token} onFocus={event => event.target.select()}/>
         <button type="button" className="btn" onClick={() => setToken('')}>{t('api.hide')}</button></>}
-      <div className="table-container"><table>
+      <div className="table-container" role="region" aria-labelledby="api-token-heading" tabIndex={0}><table>
         <thead><tr>{['ui.6e84ac10f830', 'api.permissions', 'api.until', 'api.last', 'api.state'].map(key =>
           <th key={key} scope="col">{t(key)}</th>)}</tr></thead>
         <tbody>{data.tokens.map(item => {
