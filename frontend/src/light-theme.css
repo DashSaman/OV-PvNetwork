@@ -36,6 +36,10 @@ html[data-ov-theme='light'] :is(.user-stat-label, .search-icon, .table-container
   color: var(--text-secondary) !important;
 }
 
+html[data-ov-theme='light'] :is(.login-box, .monitor-form) .error-message {
+  color: var(--ov-red);
+}
+
 html[data-ov-theme='light'] :is(.pagination-container, .table-container thead,
   .table-container th, .modal-header, .modal-footer) {
   background: var(--background-primary) !important;

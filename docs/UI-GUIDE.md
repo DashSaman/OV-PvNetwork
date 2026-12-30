@@ -8,6 +8,18 @@ The baseline screenshots use synthetic data from v1.0.54. The links above cover 
 
 This baseline tour is retained from v1.0.54; the [v57 keyboard/light-dialog guide](ACCESSIBILITY.md) supplies current focus images and accessibility changes.
 
+<a id="candidate-68"></a>
+## Trying v1.0.68
+
+The examples use demo accounts. The version and backup settings on your server may differ.
+
+| Screen | What to do | Screenshots |
+|---|---|---|
+| Sign in | Enter your credentials. If prompted, use the current six-digit code or one unused recovery code. Wait for the result before trying again. | [Desktop](images/v1.0.68/en/desktop/login.png) · [Phone](images/v1.0.68/en/mobile/login.png) |
+| Users | A refresh warning means the visible list is from the last successful request. Select **Retry** before making changes based on it. | [Desktop](images/v1.0.68/en/desktop/refresh.png) · [Phone](images/v1.0.68/en/mobile/refresh.png) |
+| Add user | Wait for the list of eligible nodes. They start checked. Clear any you do not want and confirm the remaining destinations before saving. The example keeps Europe only. | [Desktop](images/v1.0.68/en/desktop/selection.png) · [Phone](images/v1.0.68/en/mobile/selection.png) |
+| Backups | Enter retention in days, press **Save** or Enter and check the saved value. Zero disables automatic cleanup. Listing backups does not delete them. Download runs another integrity check. | [Desktop](images/v1.0.68/en/desktop/backups.png) · [Phone](images/v1.0.68/en/mobile/backups.png) |
+
 <a id="1-dashboard-and-navigation"></a>
 ## 1. Dashboard and navigation
 
