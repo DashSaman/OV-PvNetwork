@@ -10,7 +10,11 @@ const verifier = spawn(process.env.PV_PILOT_PYTHON || 'python3',
   [path.resolve(import.meta.dirname, '../../tests/passkey_pilot.py')], { stdio: ['pipe', 'pipe', 'inherit'] });
 const done = once(verifier, 'exit');
 const lines = createInterface({ input: verifier.stdout })[Symbol.asyncIterator]();
-const next = async () => JSON.parse((await lines.next()).value);
+const next = async () => {
+  const line = await lines.next();
+  assert.ok(!line.done, 'The pilot verifier exited before completing the checks');
+  return JSON.parse(line.value);
+};
 const send = value => verifier.stdin.write(JSON.stringify(value) + '\n');
 try {
   const page = await browser.newPage();
@@ -20,25 +24,36 @@ try {
   await page.goto(origin);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('WebAuthn.enable');
-  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+  const addAuthenticator = () => cdp.send('WebAuthn.addVirtualAuthenticator', {
     options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true,
       hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
   });
-  const result = await page.evaluate(async options => (await navigator.credentials.create({
-    publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options),
-  })).toJSON(), await next());
-  send(result);
-  for (let i = 0; i < 2; i++) {
+  const enroll = async () => {
+    const { authenticatorId } = await addAuthenticator();
+    const result = await page.evaluate(async options => (await navigator.credentials.create({
+      publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options),
+    })).toJSON(), await next());
+    send(result);
+    return authenticatorId;
+  };
+  const signIn = async () => {
     const assertion = await page.evaluate(async options => (await navigator.credentials.get({
       publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options),
     })).toJSON(), await next());
     send(assertion);
-    assert.deepEqual(await next(), { scopes: ['users:read'], verified: true });
-  }
-  assert.deepEqual(await next(), { enrolled: false });
+    assert.deepEqual(await next(), { verified: true, read: 200, write: 403, settings: 403 });
+  };
+  const authenticatorId = await enroll();
+  await signIn();
+  await signIn();
   await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });
+  assert.deepEqual(await next(), { recovered: true, reused: false, oldSession: 401 });
+  const replacement = await enroll();
+  await signIn();
+  assert.deepEqual(await next(), { enrolled: false, revokedSession: 401 });
+  await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: replacement });
   assert.equal((await done)[0], 0);
-  console.log('Isolated passkey registration, two verified sign-ins and removal passed.');
+  console.log('Passkey pilot passed: 3 sign-ins, read-only scope, single-use recovery, replacement and revocation.');
 } finally {
   verifier.kill();
   await browser.close();
