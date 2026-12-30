@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { baseUrl, demoToken, demoUser, responseFor } from './accessibility-fixtures.mjs';
+
+const browser = await chromium.launch({ headless: true });
+const faults = [];
+const languages = ['fa', 'en', 'ar', 'es', 'id', 'ja', 'pt_BR', 'ru', 'tr', 'uk', 'vi', 'zh_CN', 'zh_TW'];
+const ok = data => ({ success: true, data });
+const metrics = { samples: 2048, errors: 4, p95_ms: 28, p99_ms: 52 };
+const job = { kind: 'restore', state: 'running', stage: 'restoring_database', progress: 35, updated_at: 1700000000 };
+const panel = async (language, width, theme) => {
+  const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width < 1000 });
+  page.on('pageerror', e => faults.push(e.message));
+  page.setDefaultTimeout(15000);
+  console.log(language, width, theme);
+  const mutations = [];
+  let restores = 0;
+  await page.addInitScript(({ language, token, theme }) => {
+    localStorage.setItem('authToken', token);
+    localStorage.setItem('userRole', 'main_admin');
+    localStorage.setItem('ov-dashboard-theme', theme);
+    localStorage.setItem('pvnetwork_language', language);
+  }, { language, token: demoToken(), theme });
+  await page.route('**/api/**', async route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname;
+    if (req.method() !== 'GET') mutations.push({ path, data: req.postDataJSON() });
+    let json = responseFor(url.href);
+    if (path === '/api/operations/jobs') json = ok([job]);
+    if (path === '/api/operations/diagnostics') json = ok({
+      disk: { used_percent: 92, free_bytes: 4096000000, bytes_per_day: 950000, level: 'critical', days_left: 43.1 },
+      history_rows_per_day: 240000, memory_bytes: 160000000, storage: 'database', node: metrics, api: metrics,
+    });
+    if (path === '/api/backups/') json = ok({ backups: [], backup_retention_days: 10, upload_free_bytes: 1048576 });
+    if (path.startsWith('/api/backups/restore/')) { restores++; json = ok({ ...job, state: 'succeeded' }); }
+    if (path === '/api/security/') json.data.tokens = [{ id: 1, name: 'Observer', prefix: 'demo', scopes: ['users:read'],
+      expires_at: Math.floor(Date.now()/1000) + 3600, last_used_at: 1700000000 }];
+    if (path === '/api/security/sessions') json = ok([{ device: 'Firefox', current: true, last_used: 1700000000, expires: 1900000000, ref: 'a' }]);
+    if (path === '/api/security/tokens') json = ok({ token: 'fixture' });
+    if (path === '/api/users/') {
+      const current = Number(url.searchParams.get('page'));
+      const search = url.searchParams.get('search');
+      assert.equal(url.searchParams.get('page_size'), '10');
+      json = ok({ page: current, matches: search ? 1 : 11, stats: { total: 11, active: 3, inactive: 8 },
+        items: [{ ...demoUser, name: search || 'account-' + current }] });
+    }
+    await route.fulfill({ json });
+  });
+  const navigate = async (path, selector) => {
+    await page.goto(baseUrl + path);
+    await page.locator(selector).first().waitFor();
+    await page.waitForFunction(lang => document.documentElement.dataset.language === lang, language);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), language + path);
+    assert.doesNotMatch(await page.innerText('body'), /\[object Object\]|undefined|NaN|health\.summary|jobs\.latest/);
+  };
+  try {
+    await navigate('/operations', '#health-heading');
+    await page.getByText('restoring_database', { exact: false }).first().waitFor();
+    const filter = page.locator('select').filter({ has: page.locator('option[value="queued"]') });
+    await filter.selectOption('failed');
+    assert.equal(await page.getByText('restoring_database', { exact: false }).count(), 0);
+    await navigate('/security', 'select:has(option[value="365"])');
+    await page.getByText('Observer', { exact: false }).first().waitFor();
+    if (!['en', 'fa'].includes(language)) return;
+    if (language === 'en') {
+      await page.getByRole('button', { name: 'Show active sessions' }).press('Enter');
+      await page.getByText('Firefox').waitFor();
+      const section = page.locator('section').filter({ has: page.locator('option[value="365"]') });
+      await section.locator('input:not([type=checkbox])').first().fill('observer');
+      await section.locator('select').selectOption('7');
+      await section.getByRole('button', { name: 'Select user read access only' }).click();
+      await section.locator('button.btn').nth(1).press('Enter');
+      await section.locator('textarea').waitFor();
+      const expiry = mutations[0].data.expires_at;
+      assert.ok(Math.abs(expiry - Date.now() / 1000 - 604800) < 30);
+      assert.deepEqual(mutations[0].data.scopes, ['users:read']);
+    }
+    await navigate('/users', '.pagination-btn');
+    const next = page.locator('.pagination-btn').last();
+    if (width < 1000) await next.tap(); else await next.press('Enter');
+    await page.getByText('account-2', { exact: true }).first().waitFor();
+    await page.locator('.search-input').first().fill('filtered');
+    await page.getByText('filtered', { exact: true }).first().waitFor();
+    assert.equal(await page.locator('.pagination-btn').count(), 0);
+    await page.evaluate(() => sessionStorage.setItem('pvnRestoreJob', 'a'.repeat(24)));
+    await navigate('/', '#upload-preflight');
+    await page.waitForFunction(() => !sessionStorage.getItem('pvnRestoreJob'));
+    const upload = page.locator('.ov-backup-panel input[type=file]');
+    await upload.setInputFiles({ name: 'fixture.tar.gz', mimeType: 'application/gzip', buffer: Buffer.alloc(1048577) });
+    await page.locator('.ov-backup-panel input[type=text]').fill('RESTORE');
+    assert.ok(await page.locator('.ov-backup-button.danger').isDisabled());
+    assert.equal(restores, 1);
+    assert.deepEqual(mutations.map(m => m.path), language === 'en' ? ['/api/security/tokens'] : []);
+  } catch (error) {
+    console.error(faults, (await page.innerText('body')).slice(-260));
+    throw error;
+  } finally { await page.close(); }
+};
+try {
+  for (const language of languages) await panel(language, 360, 'dark');
+  for (const language of ['en', 'fa']) {
+    await panel(language, 768, 'light');
+    await panel(language, 1440, 'dark');
+  }
+  assert.deepEqual(faults, []);
+  console.log('Operator workflows passed for 13 locales at 360px plus Persian and English tablet and desktop.');
+} finally { await browser.close(); }

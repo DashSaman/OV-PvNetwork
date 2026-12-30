@@ -792,7 +792,7 @@ const ServerStats = () => {
           border:
             1px solid
             rgba(34, 197, 94, .22);
-          color: #16a34a;
+          color: #4ade80;
           font-size: 12px;
           font-weight: 700;
         }
