@@ -1089,6 +1089,25 @@ def recover_data_transaction(record):
     return {'state':'rolled_back','operation':record['kind'],'data_recovery':'verified'}
 
 
+def check_restore_field_key(current, saved):
+    """Restore retains this host's secrets. Never strand encrypted columns."""
+    name = 'PVNETWORK_FIELD_KEY'
+    if name in current or name in saved:
+        left, right = current.get(name), saved.get(name)
+        if left and right and secrets.compare_digest(left.encode(), right.encode()):
+            try:
+                from cryptography.fernet import Fernet
+                Fernet(left.encode('ascii'))
+                if left not in (current.get('JWT_SECRET_KEY'), saved.get('JWT_SECRET_KEY')):
+                    return
+            except (ValueError, TypeError):
+                pass
+    elif secrets.compare_digest((current.get('JWT_SECRET_KEY') or '').encode(),
+                                (saved.get('JWT_SECRET_KEY') or '').encode()):
+        return
+    raise ValueError('Backup field key differs or is invalid. Rehearse recovery with matching keys offline.')
+
+
 def restore_database(directory):
     from sqlalchemy.engine import make_url
     directory=Path(directory).resolve()
@@ -1100,6 +1119,7 @@ def restore_database(directory):
     # admin/session credentials, database connection and integration secrets.
     from dotenv import dotenv_values
     backed_env=dict(dotenv_values(directory/'env'))
+    check_restore_field_key(environment, backed_env)
     mutable={'DEBUG','DOC','JWT_ACCESS_TOKEN_EXPIRES','LOGIN_RATE_LIMIT_PER_MINUTE','SUBSCRIPTION_URL_PREFIX','SUBSCRIPTION_PATH','CORS_ORIGINS','PVNETWORK_ANYCONNECT_PUBLIC_SERVER'}
     restored_environment=dict(environment)
     for name in mutable:

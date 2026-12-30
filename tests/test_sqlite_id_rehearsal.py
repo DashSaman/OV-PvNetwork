@@ -120,6 +120,31 @@ class RehearsalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rollup(self.copy, 30, self.copy)
 
+    def test_field_rotation_preflight_and_rollback(self):
+        from cryptography.fernet import Fernet, InvalidToken
+        from backend.monitoring_crypto import field_cipher
+        from scripts.pvnetwork_field_rotation import rotate
+        stage_copy(self.snapshot, self.copy)
+        old = field_cipher("private-test-key")
+        key = Fernet.generate_key().decode()
+        replacement = field_cipher("independent-signing-secret", key)
+        after = self.copy.with_name("new-fields.db")
+        with closing(sqlite3.connect(self.copy)) as db, db:
+            db.execute("INSERT INTO principal_security(username,principal_type,totp_enabled,updated_at,totp_secret_encrypted) "
+                       "VALUES('demo','admin',1,12,?)", (old.encrypt(b"synthetic-value").decode(),))
+        digest = sha256(self.copy)
+        self.assertFalse(rotate(self.copy, old)["staged"])
+        with self.assertRaises(InvalidToken):
+            rotate(self.copy, replacement, after, old)
+        self.assertFalse(after.exists())
+        self.assertTrue(rotate(self.copy, old, after, replacement)["staged"])
+        self.assertEqual(digest, sha256(self.copy))
+        with closing(sqlite3.connect(after)) as db:
+            cipher = db.execute("SELECT totp_secret_encrypted FROM principal_security").fetchone()[0]
+        self.assertEqual(field_cipher("rotated-signing-secret", key).decrypt(cipher.encode()), b"synthetic-value")
+        with self.assertRaises(InvalidToken):
+            old.decrypt(cipher.encode())
+
     def test_refuses_sidecars_drift_and_overwrites(self):
         marker = self.snapshot.with_name(self.snapshot.name + "-wal")
         marker.touch()
