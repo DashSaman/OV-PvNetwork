@@ -192,6 +192,7 @@ export default function SecuritySettings() {
   const [setup, setSetup] = useState(null);
   const [recoveryCodes, setRecoveryCodes] = useState(null);
   const [name, setName] = useState('');
+  const [validDays, setValidDays] = useState(30);
   const [selectedScopes, setSelectedScopes] = useState([]);
   const [token, setToken] = useState('');
   const [loading, setLoading] = useState(true);
@@ -266,7 +267,7 @@ export default function SecuritySettings() {
 
   const createToken = () => run('token-create', async () => {
     const response = await apiClient.post('/security/tokens', {
-      name, scopes: selectedScopes, expires_at: null,
+      name, scopes: selectedScopes, expires_at: validDays ? Math.floor(Date.now() / 1000) + validDays * 86400 : null,
     }, { timeout: 12000 });
     setToken(response.data.data.token); setName(''); await load();
   });
@@ -312,11 +313,36 @@ export default function SecuritySettings() {
 
     <section className="monitor-form">
       <h3>{t('ui.731c458c5b55')}</h3>
-      <input value={name} placeholder={t('ui.6e84ac10f830')} onChange={event => setName(event.target.value)}/>
+      <input maxLength={128} aria-label={t('ui.6e84ac10f830')} value={name} placeholder={t('ui.6e84ac10f830')} onChange={event => setName(event.target.value)}/>
+      <label>{t('api.duration')}
+        <select value={validDays} onChange={event => setValidDays(Number(event.target.value))}>
+          {[1, 7, 30, 90, 365, 0].map(days => <option key={days} value={days}>
+            {days ? t('api.days', { days }) : t('api.indefinite')}
+          </option>)}
+        </select>
+      </label>
+      <button type="button" className="btn" disabled={Boolean(busy)} onClick={() => setSelectedScopes(['users:read'])}>{t('api.onlyRead')}</button>
       {scopes.map(scope => <label key={scope}><input type="checkbox" checked={selectedScopes.includes(scope)} onChange={event => setSelectedScopes(current => event.target.checked ? [...current, scope] : current.filter(value => value !== scope))}/>{scope}</label>)}
       <button type="button" className="btn" disabled={Boolean(busy) || !name || !selectedScopes.length} onClick={createToken}>{t('ui.2d2f4541d99c')}</button>
-      {token && <textarea readOnly value={token} onFocus={event => event.target.select()}/>} 
-      <div className="table-container"><table><tbody>{data.tokens.map(item => <tr key={item.id}><td>{item.name}</td><td>{item.prefix}</td><td>{item.revoked_at ? t('ui.57ab5550d820') : t('ui.a733b809d2f1')}</td><td><button type="button" disabled={Boolean(busy) || Boolean(item.revoked_at)} onClick={() => revokeToken(item.id)}>{t('ui.e409bf474a5d')}</button></td></tr>)}</tbody></table></div>
+      {token && <><textarea aria-label={t('api.once')} readOnly value={token} onFocus={event => event.target.select()}/>
+        <button type="button" className="btn" onClick={() => setToken('')}>{t('api.hide')}</button></>}
+      <div className="table-container"><table>
+        <thead><tr>{['ui.6e84ac10f830', 'api.permissions', 'api.until', 'api.last', 'api.state'].map(key =>
+          <th key={key} scope="col">{t(key)}</th>)}</tr></thead>
+        <tbody>{data.tokens.map(item => {
+          const left = item.expires_at ? item.expires_at * 1000 - Date.now() : Infinity;
+          const state = item.revoked_at ? 'ui.57ab5550d820' : left <= 0 ? 'api.expired'
+            : left < 7 * 86400000 ? 'api.soon' : 'ui.a733b809d2f1';
+          return <tr key={item.id}>
+            <td>{item.name}<br/><bdi>{item.prefix}</bdi></td>
+            <td><bdi>{(item.scopes || []).join(', ')}</bdi></td>
+            <td>{item.expires_at ? new Date(item.expires_at * 1000).toLocaleString() : t('api.indefinite')}</td>
+            <td>{item.last_used_at ? new Date(item.last_used_at * 1000).toLocaleString() : t('api.never')}</td>
+            <td>{t(state)} <button type="button" disabled={Boolean(busy) || Boolean(item.revoked_at)}
+              onClick={() => revokeToken(item.id)}>{t('ui.e409bf474a5d')}</button></td>
+          </tr>;
+        })}</tbody>
+      </table></div>
     </section>
   </div>;
 }
