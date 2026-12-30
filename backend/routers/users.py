@@ -276,9 +276,10 @@ def _user_page(db, actor, counts, page, page_size, search, sort):
                            case((remaining > 0, remaining), else_=0).desc()),
     }
     groups = {}
-    for uuid, sessions in counts.items():
-        if int(sessions) > 0:
-            groups.setdefault(int(sessions), []).append(str(uuid))
+    if sort == "online_first":
+        for uuid, sessions in counts.items():
+            if int(sessions) > 0:
+                groups.setdefault(int(sessions), []).append(str(uuid))
     groups_order = [(User.uuid.in_(ids), value) for value, ids in groups.items()]
     if sort == "online_first" and groups_order:
         order = (case(*groups_order, else_=0).desc(),)
