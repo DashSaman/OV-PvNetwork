@@ -1,6 +1,6 @@
 # PVNetwork v1.0.69 candidate · PVN-1057
 
-[فارسی](RELEASE-NOTES-v1.0.69.fa.md) · [Monitoring screenshots](UI-GUIDE.md#candidate-68)
+[فارسی](RELEASE-NOTES-v1.0.69.fa.md) · [Monitoring screenshots](UI-GUIDE.md#candidate-68) · [Deployment results](DEPLOYMENT-v1.0.69.md)
 
 ## Changes since v1.0.68
 

@@ -1,6 +1,6 @@
 # نسخهٔ آزمایشی ۱.۰.۶۹ پنل PVNetwork · PVN-1057
 
-[English](RELEASE-NOTES-v1.0.69.md) · [راهنمای تصویری پایش](UI-GUIDE.fa.md#candidate-68)
+[English](RELEASE-NOTES-v1.0.69.md) · [راهنمای تصویری پایش](UI-GUIDE.fa.md#candidate-68) · [گزارش نصب](DEPLOYMENT-v1.0.69.md#fa)
 
 ## تغییرها نسبت به ۶۸
 
