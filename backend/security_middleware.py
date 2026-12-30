@@ -82,15 +82,8 @@ BASE_CSP = (
     "frame-ancestors 'none'; form-action 'self'"
 )
 
-# PVN-1009: the public subscription page (/sub) is a single Jinja template whose
-# runtime has always been inline scripts; the strict CSP shipped in v1.0.8
-# silently disabled them (language/theme switching, renewal countdown, copy
-# buttons). Until the template migrates to a nonce/external-file architecture
-# (registered as the follow-up task), this page gets 'unsafe-inline' for
-# scripts only. Jinja autoescaping keeps reflected values inert.
-SUBSCRIPTION_INLINE_CSP = BASE_CSP.replace(
-    "script-src 'self'", "script-src 'self' 'unsafe-inline'"
-)
+def subscription_csp(nonce):
+    return BASE_CSP.replace("script-src 'self'", f"script-src 'nonce-{nonce}'; script-src-attr 'none'")
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
@@ -107,10 +100,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         subscription = path == sub_prefix or path.startswith(f"{sub_prefix}/")
         if subscription or path == "/api" or path.startswith("/api/"):
             headers.setdefault("Cache-Control", "no-store")
-        if subscription:
-            headers.setdefault("Content-Security-Policy", SUBSCRIPTION_INLINE_CSP)
-        else:
-            headers.setdefault("Content-Security-Policy", BASE_CSP)
+        headers.setdefault("Content-Security-Policy", BASE_CSP)
         return response
 
 

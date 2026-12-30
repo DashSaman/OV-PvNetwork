@@ -1,4 +1,5 @@
 import time
+import secrets
 import asyncio
 from datetime import date
 from fastapi import (
@@ -11,6 +12,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from backend.config import config
+from backend.security_middleware import subscription_csp
 from backend.db.engine import get_db
 from backend.db import crud
 from backend.routers.anyconnect import subscription_anyconnect_details
@@ -308,12 +310,15 @@ async def get_subscription(
                 f"/download/{uuid}/{name}"
             )
 
+    nonce = secrets.token_urlsafe(24)
     return templates.TemplateResponse(
+        headers={"Content-Security-Policy": subscription_csp(nonce), "Cache-Control": "no-store"},
         request=request,
         name="subscription.html",
         context={
             "request": request,
             **user_data,
+            "script_nonce": nonce,
             "ovpn_download_links": ovpn_download_links,
             "profile_download_allowed": download_allowed,
             "node_health": node_health,

@@ -1913,8 +1913,8 @@ html[data-theme="light"] .pn-notify-test{
   <div class="footer">PRIVATE NETWORK · Secure OpenVPN Access</div>
 </div>
 
-<script src="/sub-assets/qr/qrcode.js"></script>
-<script>
+<script nonce="{{ script_nonce }}" src="/sub-assets/qr/qrcode.js"></script>
+<script nonce="{{ script_nonce }}">
 const TOTAL={{ total or 0 }};
 const USED={{ used or 0 }};
 const GB=1024*1024*1024;
@@ -1996,7 +1996,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 
 
 
-<script>
+<script nonce="{{ script_nonce }}">
 /* PN_SUB_V5_RUNTIME */
 (function(){
   "use strict";
@@ -2314,7 +2314,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 })();
 </script>
 
-<script>
+<script nonce="{{ script_nonce }}">
 /* PN_SUB_V6_1_BACKGROUND_PUSH */
 (function(){
   "use strict";
@@ -2628,7 +2628,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 })();
 </script>
 
-<script>
+<script nonce="{{ script_nonce }}">
 /* PN_SUB_V6_1_THEME_RUNTIME */
 (function(){
   const oldBtn = document.getElementById("themeBtn");
@@ -2687,7 +2687,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 </script>
 
 
-<script>
+<script nonce="{{ script_nonce }}">
 /* PN_SUB_V6_2_1_COPY_RUNTIME */
 (function(){
   "use strict";
@@ -2776,7 +2776,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 </script>
 
 
-<script>
+<script nonce="{{ script_nonce }}">
 /* PN_SUB_V6_3_ICON_RUNTIME */
 (function(){
   "use strict";
@@ -2838,7 +2838,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 </script>
 
 
-<script>
+<script nonce="{{ script_nonce }}">
 /* PN_SUB_V6_4_ICON_LAYOUT_RUNTIME */
 (function(){
   "use strict";
@@ -3133,7 +3133,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 </script>
 
 
-<script>
+<script nonce="{{ script_nonce }}">
 /* PN_SUB_V6_4_1_COPY_RUNTIME */
 (function(){
   "use strict";
@@ -3196,7 +3196,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 </script>
 
 
-<script>
+<script nonce="{{ script_nonce }}">
 /* PN_SUB_V6_4_3_REAL_PUSH_TEST */
 (function(){
   const parts=location.pathname.split('/').filter(Boolean), subPath=parts[0]||'sub', uuid=parts[1]||'';
@@ -3229,7 +3229,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 </script>
 
 
-<script>
+<script nonce="{{ script_nonce }}">
 /* PN_SUB_V6_4_4_REAL_PUSH_TEST */
 (function(){
   const parts=location.pathname.split('/').filter(Boolean), subPath=parts[0]||'sub', uuid=parts[1]||'';
@@ -3265,7 +3265,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 
 
 
-<script id="pv-turkey-flag-patch">
+<script nonce="{{ script_nonce }}" id="pv-turkey-flag-patch">
 document.addEventListener("DOMContentLoaded", function () {
 
     document.querySelectorAll(".pv-turkey-flag").forEach(e => e.remove());

@@ -7,14 +7,20 @@ ROOT = Path(__file__).resolve().parents[1]
 class SubscriptionRuntimeFixTests(unittest.TestCase):
     """PVN-1009 — the subscription page runtime must actually execute."""
 
-    def test_csp_allows_inline_scripts_on_subscription_page_only(self):
-        source = (ROOT / 'backend' / 'security_middleware.py').read_text(encoding='utf-8')
-        self.assertIn('SUBSCRIPTION_INLINE_CSP', source)
-        self.assertIn("script-src 'self' 'unsafe-inline'", source)
-        # The strict CSP stays the default everywhere else.
-        self.assertIn('BASE_CSP', source)
-        strict = 'script-src \'self\';' in source
-        self.assertTrue(strict)
+    def test_scripts_need_a_fresh_nonce(self):
+        import re
+        import secrets
+        from backend.security_middleware import BASE_CSP, subscription_csp
+        from tests.test_subscription_qr_context import render_fixture
+        nonce = secrets.token_urlsafe(24)
+        policy = subscription_csp(nonce)
+        self.assertIn(f"script-src 'nonce-{nonce}'; script-src-attr 'none'", policy)
+        self.assertNotIn("script-src 'self' 'unsafe-inline'", policy)
+        self.assertIn("script-src 'self';", BASE_CSP)
+        tags = re.findall(r"<script[^>]*>", render_fixture(nonce))
+        self.assertTrue(tags)
+        self.assertTrue(all(f'nonce="{nonce}"' in tag for tag in tags))
+        self.assertNotIn(nonce, render_fixture(secrets.token_urlsafe(24)))
 
     def test_csp_uses_configured_subscription_path(self):
         source = (ROOT / 'backend' / 'security_middleware.py').read_text(encoding='utf-8')

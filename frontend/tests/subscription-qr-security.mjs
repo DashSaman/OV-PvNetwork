@@ -16,7 +16,7 @@ try {
  const html=await readFile(fixture);
  const library=await readFile(path.join(root,'frontend/sub_clients/qr/qrcode.js'));
  server=createServer((request,response)=>{
-  if(request.url==='/demo'){response.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});response.end(html);}
+  if(request.url==='/demo'){response.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"script-src 'nonce-demo-only-fixture'; script-src-attr 'none'"});response.end(html);}
   else if(request.url==='/sub-assets/qr/qrcode.js'){response.writeHead(200,{'Content-Type':'application/javascript'});response.end(library);}
   else{response.writeHead(404);response.end();}
  });
