@@ -1,5 +1,7 @@
 # PVNetwork
 
+**[v1.0.68 candidate · PVN-1056](docs/RELEASE-NOTES-v1.0.68.md)** The login page loads less JavaScript. Live views pause background reads in hidden tabs. You can enter a recovery code and explicitly save how long to keep backups. The install command still points to the published version.
+
 **[First-run HTTPS results and screenshots](docs/LAB-INSTALL.fa.md#https)** · A minimal Ubuntu 24.04 host installed Python automatically, completed public TLS in one run and opened the login page from the domain root.
 
 **[v1.0.67 · PVN-1055](docs/RELEASE-NOTES-v1.0.67.md)** Light mode now pairs headings, counters, filters, table rows and account fields with light surfaces and dark text. Switch themes in Users and open Add user to compare. Screenshots use sample data.

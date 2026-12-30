@@ -1,3 +1,5 @@
+import { startVisiblePolling } from '../utils/visiblePolling.mjs';
+import { nodeRequestError } from '../utils/nodeRequestError.mjs';
 import { lazy, Suspense, useEffect, useMemo, useState, useCallback } from 'react';
 import { FiServer, FiCheckCircle, FiXCircle, FiSearch } from 'react-icons/fi';
 import apiClient from '../services/api';
@@ -28,11 +30,7 @@ const NodeManagement = () => {
   const [isHealthLoading, setIsHealthLoading] = useState(false);
   const [healthError, setHealthError] = useState('');
 
-  const errorText = error =>
-    error?.response?.data?.detail ||
-    error?.response?.data?.msg ||
-    error?.message ||
-    'The request failed. Please try again.';
+  const errorText = error => nodeRequestError(error);
   const {
     t
   } = useTranslation();
@@ -57,8 +55,7 @@ const NodeManagement = () => {
     fetchNodes();
   }, [fetchNodes]);
   useEffect(() => {
-    let intervalId;
-    const fetchAllNodeStatus = async () => {
+    const fetchAllNodeStatus = async signal => {
       if (!nodes || nodes.length === 0) {
         setNodeStatusError('');
         return;
@@ -67,39 +64,35 @@ const NodeManagement = () => {
       const info = {};
       await Promise.all(nodes.map(async node => {
         try {
-          const res = await apiClient.get(`/nodes/${node.id}/status/`);
+          const res = await apiClient.get(`/nodes/${node.id}/status/`, { signal });
           if (res.data.success && res.data.data && res.data.data.node_info) {
             info[node.id] = res.data.data.node_info;
           }
         } catch (error) {
-          setNodeStatusError(errorText(error));
+          if (!signal.aborted) setNodeStatusError(errorText(error));
         }
       }));
-      setNodeInfo(info);
+      if (!signal.aborted) setNodeInfo(info);
     };
-    fetchAllNodeStatus();
-    intervalId = setInterval(fetchAllNodeStatus, 10000);
-    return () => clearInterval(intervalId);
+    return startVisiblePolling(fetchAllNodeStatus, 10000);
   }, [nodes]);
-  const fetchNodeHealth = useCallback(async () => {
+  const fetchNodeHealth = useCallback(async ({ signal } = {}) => {
     setIsHealthLoading(true);
     setHealthError('');
     try {
-      const response = await apiClient.get('/nodes/health/');
+      const response = await apiClient.get('/nodes/health/', { signal });
       if (!response.data.success || !Array.isArray(response.data.data)) {
         throw new Error(response.data.msg || 'Unable to load node health.');
       }
-      setNodeHealth(response.data.data);
+      if (!signal?.aborted) setNodeHealth(response.data.data);
     } catch (error) {
-      setHealthError(errorText(error));
+      if (!signal?.aborted) setHealthError(errorText(error));
     } finally {
-      setIsHealthLoading(false);
+      if (!signal?.aborted) setIsHealthLoading(false);
     }
   }, []);
   useEffect(() => {
-    fetchNodeHealth();
-    const intervalId = setInterval(fetchNodeHealth, 10000);
-    return () => clearInterval(intervalId);
+    return startVisiblePolling(signal => fetchNodeHealth({ signal }), 10000);
   }, [fetchNodeHealth]);
   const handleNodeControl = useCallback(async (nodeId, patch) => {
     const response = await apiClient.put(`/nodes/${nodeId}/control`, patch);
@@ -121,10 +114,11 @@ const NodeManagement = () => {
     return nodes.filter(node => node.name.toLowerCase().includes(searchTerm.toLowerCase()));
   }, [nodes, searchTerm]);
   const totalPages = Math.ceil(filteredNodes.length / ITEMS_PER_PAGE);
+  const page = Math.min(currentPage, totalPages || 1);
   const paginatedNodes = useMemo(() => {
-    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    const startIndex = (page - 1) * ITEMS_PER_PAGE;
     return filteredNodes.slice(startIndex, startIndex + ITEMS_PER_PAGE);
-  }, [filteredNodes, currentPage]);
+  }, [filteredNodes, page]);
   const handleSearchChange = event => {
     setSearchTerm(event.target.value);
     setCurrentPage(1);
@@ -142,12 +136,7 @@ const NodeManagement = () => {
         alert(response.data.msg || 'Unable to delete node.');
       }
     } catch (error) {
-      alert(
-        error?.response?.data?.detail ||
-        error?.response?.data?.msg ||
-        error?.message ||
-        t("ui.c9397e09b983")
-      );
+      alert(nodeRequestError(error, {}, t("ui.c9397e09b983")));
     }
   };
   const handleCheckStatus = async nodeId => {
@@ -213,7 +202,7 @@ const NodeManagement = () => {
           <FiSearch className="search-icon" />
           <input type="text" placeholder={t("ui.98dad3bbdc48")} value={searchTerm} onChange={handleSearchChange} className="search-input" />
         </div>
-        <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
+        <Pagination currentPage={page} totalPages={totalPages} onPageChange={setCurrentPage} />
       </div>
 
       <NodeTable nodes={paginatedNodes} isLoading={isLoading} nodeInfo={nodeInfo} onDelete={handleDelete} onCheckStatus={handleCheckStatus} onEdit={handleOpenEditModal} onRouterOpenVpn={setRouterNode} onArchive={setArchiveNode} onReconcile={setReconcileNode} />

@@ -1,4 +1,13 @@
 {
+  "otpOrRecovery": "Código de autenticación o recuperación (si se activó)",
+  "loginLimited": "Demasiados intentos. Espera un minuto.",
+  "loginUnavailable": "No se puede iniciar sesión. Revisa tu conexión e inténtalo de nuevo.",
+  "loginSecondFactor": "Introduce un código válido de seis dígitos o uno de recuperación sin usar.",
+  "previousPage": "Página anterior",
+  "nextPage": "Página siguiente",
+  "pageNumber": "Página {{page}} de {{total}}",
+  "backupRecorded": "Verificada al crearla. Se vuelve a verificar al descargarla.",
+  "usersStale": "Error al actualizar. Se muestra la última lista disponible.",
   "accountOperationResults": "{{completed}} completados · {{failed}} requieren revisión",
   "activeAndInactive": "Active & Inactive",
   "activeUsers": "Usuarios activos",

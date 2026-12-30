@@ -1,3 +1,4 @@
+import { nodeRequestError } from '../utils/nodeRequestError.mjs';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -24,12 +25,7 @@ const emptyForm = {
   canary_node_id: '',
 };
 
-const errorText = (error, fallback) => (
-  error?.response?.data?.detail
-  || error?.response?.data?.msg
-  || error?.message
-  || fallback
-);
+const errorText = (error, fallback) => nodeRequestError(error, {}, fallback);
 
 const BandwidthControl = () => {
   const { t } = useTranslation();

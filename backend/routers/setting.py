@@ -1,3 +1,5 @@
+import asyncio
+import time
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
@@ -54,9 +56,11 @@ async def get_server_information(user: dict = Depends(get_current_user)):
 # IMPORTANT:
 # - DB session is closed BEFORE any network request.
 # - Node HTTP requests run in worker threads.
-# - 4 second in-process cache prevents unnecessary fan-out.
+# - Concurrent readers share a single sample for up to 900 ms.
 # ============================================================
 
+_dashboard_lock = None
+_dashboard_loop = None
 _dashboard_live_cache = {
     "time": 0.0,
     "data": None,
@@ -75,11 +79,12 @@ def _visible_dashboard_payload(payload: dict, user: dict) -> dict:
     if user.get("type") == "main_admin":
         return payload
     from backend.db.engine import sessionLocal
-    from backend.db.models import User
-    with sessionLocal() as db:
-        allowed = {str(uuid) for (uuid,) in db.query(User.uuid).filter(User.owner == user["username"]).all()}
+    from backend.operations.live_presence import visible_user_ids
     snapshot = payload.get("presence") or {}
-    counts = {str(uuid): count for uuid, count in (snapshot.get("counts_by_uuid") or {}).items() if str(uuid) in allowed}
+    raw_counts = snapshot.get("counts_by_uuid") or {}
+    with sessionLocal() as db:
+        allowed = visible_user_ids(db, user["username"], raw_counts.keys())
+    counts = {str(uuid): count for uuid, count in raw_counts.items() if str(uuid) in allowed}
     # Publish aggregate capacity fields explicitly. A new global per-user map
     # must not become visible to resellers simply by being added to the cache.
     presence = {key: snapshot[key] for key in (
@@ -95,29 +100,25 @@ def _visible_dashboard_payload(payload: dict, user: dict) -> dict:
 async def get_dashboard_live(
     user: dict = Depends(get_current_user),
 ):
-    import asyncio
-    import time
+    global _dashboard_lock, _dashboard_loop
+    loop = asyncio.get_running_loop()
+    if _dashboard_loop is not loop:
+        _dashboard_loop, _dashboard_lock = loop, asyncio.Lock()
+    async with _dashboard_lock:
+        payload = _dashboard_live_cache.get("data")
+        if payload is None or time.monotonic() - _dashboard_live_cache["time"] >= 0.90:
+            payload = await _collect_dashboard()
+            _dashboard_live_cache.update(time=time.monotonic(), data=payload)
 
+    # Scope every response separately, including readers that waited on the lock.
+    if user.get("type") != "main_admin":
+        payload = await asyncio.to_thread(_visible_dashboard_payload, payload, user)
+    return {"success": True, "msg": "Dashboard live metrics retrieved", "data": payload}
+
+
+def _dashboard_nodes():
     from backend.db.engine import sessionLocal
     from backend.db.models import Node
-    from backend.node.requests import NodeRequests
-
-    now = time.monotonic()
-
-    cached = _dashboard_live_cache.get("data")
-    cached_at = float(
-        _dashboard_live_cache.get("time") or 0
-    )
-
-    if (
-        cached is not None
-        and now - cached_at < 0.90
-    ):
-        return {
-            "success": True,
-            "msg": "Dashboard live metrics retrieved",
-            "data": _visible_dashboard_payload(cached, user),
-        }
 
     db = sessionLocal()
 
@@ -128,7 +129,7 @@ async def get_dashboard_live(
             .all()
         )
 
-        node_specs = [
+        return [
             {
                 "id": int(node.id),
                 "name": str(node.name),
@@ -152,6 +153,12 @@ async def get_dashboard_live(
         # Never hold a SQLAlchemy connection while
         # waiting for another server over HTTP.
         db.close()
+
+
+async def _collect_dashboard():
+    from backend.node.requests import NodeRequests
+
+    node_specs = await asyncio.to_thread(_dashboard_nodes)
 
     def read_node(spec: dict) -> dict:
         if not spec["enabled"]:
@@ -501,21 +508,11 @@ async def get_dashboard_live(
         "timestamp": int(time.time()),
     }
 
-    _dashboard_live_cache["time"] = (
-        time.monotonic()
-    )
-
-    _dashboard_live_cache["data"] = payload
-
-    return {
-        "success": True,
-        "msg": "Dashboard live metrics retrieved",
-        "data": _visible_dashboard_payload(payload, user),
-    }
+    return payload
 
 
 # PATCH1_MONITORING_WEB
-import time, requests
+import requests
 from pydantic import BaseModel, Field
 from fastapi import HTTPException
 from backend.db.models import MonitoringSettings

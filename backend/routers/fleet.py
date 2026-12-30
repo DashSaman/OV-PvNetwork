@@ -15,11 +15,7 @@ from backend.node.deploy import (
 )
 from backend.schema.output import ResponseModel
 router=APIRouter(prefix='/fleet',tags=['Fleet'])
-JOBDIR=Path('/opt/pvnetwork-panel/data/fleet-jobs'); JOBDIR.mkdir(parents=True,exist_ok=True); JOBDIR.chmod(0o700)
-KNOWN_HOSTS=Path('/opt/pvnetwork-panel/data/fleet_known_hosts')
-KNOWN_HOSTS.parent.mkdir(parents=True,exist_ok=True)
-KNOWN_HOSTS.touch(mode=0o600,exist_ok=True)
-KNOWN_HOSTS.chmod(0o600)
+JOBDIR=Path('/opt/pvnetwork-panel/data/fleet-jobs')
 _ACTIVE_JOBS=set()
 _ACTIVE_JOBS_LOCK=threading.Lock()
 
@@ -35,6 +31,10 @@ class Retry(BaseModel): ssh_password:str=Field(min_length=1,max_length=512)
 def admin(u):
  if u['type']!='main_admin':raise HTTPException(403,'Main administrator required')
 def save(j):
+ # Importing routers must not modify a live install or its SSH trust files.
+ JOBDIR.mkdir(mode=0o700,parents=True,exist_ok=True)
+ if JOBDIR.is_symlink():raise ValueError('Fleet job directory must not be a symlink')
+ JOBDIR.chmod(0o700)
  t=JOBDIR/(j['id']+'.tmp');t.write_text(json.dumps(j,ensure_ascii=False));t.chmod(0o600);t.replace(JOBDIR/(j['id']+'.json'))
 def load(i):
  try:return json.loads((JOBDIR/(i+'.json')).read_text())

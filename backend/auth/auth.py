@@ -1,36 +1,40 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm, OAuth2PasswordBearer
 from sqlalchemy.orm import Session
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
+import re
+import time
 import jwt
 from jwt import InvalidTokenError as JWTError
-from passlib.context import CryptContext
 
 from backend.auth.hash import verify_password
 from backend.db.engine import get_db
 from backend.config import config
 from backend.db import crud
-from backend.db.models import PrincipalSecurity, ApiToken
+from backend.db.models import PrincipalSecurity, ApiToken, RecoveryCode
 from backend.security_core import verify_totp, dec
 from backend.auth.hash import pwd_context
 
 def _consume_recovery_code(db, username, principal_type, raw):
-    from backend.db.models import RecoveryCode
-    rows = db.query(RecoveryCode).filter_by(username=username, principal_type=principal_type, used_at=None).all()
-    for row in rows:
+    if not re.fullmatch(r"[a-f0-9]{10}-[a-f0-9]{10}", raw):
+        return False
+    unused = db.query(RecoveryCode).filter_by(username=username, principal_type=principal_type, used_at=None)
+    for row in unused.all():
         try:
-            if pwd_context.verify(raw, row.code_hash):
-                row.used_at = int(time.time())
-                db.commit()
-                return True
-        except Exception:
+            if not pwd_context.verify(raw, row.code_hash):
+                continue
+        except (ValueError, TypeError):
             continue
+        used_at = int(time.time())
+        claimed = unused.filter_by(id=row.id, code_hash=row.code_hash).update({"used_at": used_at})
+        db.commit()
+        return claimed == 1
     return False
-import hashlib, json, time
 
 
 ALGORITHM = "HS256"
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 router = APIRouter(tags=["Login"])
 
@@ -59,7 +63,7 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None):
     to_encode = data.copy()
     if to_encode.get("type") == "main_admin" and "gen" not in to_encode:
         to_encode["gen"] = config.MAIN_ADMIN_AUTH_GENERATION
-    expire = datetime.now() + (expires_delta or timedelta(hours=24))
+    expire = datetime.now(timezone.utc) + (expires_delta or timedelta(hours=24))
     to_encode.update({"exp": expire})
 
     return jwt.encode(to_encode, config.JWT_SECRET_KEY, algorithm=ALGORITHM)
@@ -73,7 +77,7 @@ def mint_main_admin_token(username: str, generation: str) -> str:
 
 
 @router.post("/login")
-async def login(
+def login(
     form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)
 ):
     admin = authenticate_user(db, form_data.username, form_data.password)
@@ -120,7 +124,7 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        payload = jwt.decode(token, config.JWT_SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(token, config.JWT_SECRET_KEY, algorithms=[ALGORITHM], options={"require": ["exp"]})
 
         username: str = payload.get("sub")
         user_type: str = payload.get("type")
@@ -132,7 +136,7 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         digest = hashlib.sha256(token.encode()).hexdigest()
         api_token = db.query(ApiToken).filter(ApiToken.token_hash == digest, ApiToken.revoked_at.is_(None)).first()
         now = int(time.time())
-        if not api_token or (api_token.expires_at and api_token.expires_at <= now):
+        if not api_token or (api_token.expires_at is not None and api_token.expires_at <= now):
             raise credentials_exception
         api_token.last_used_at = now
         db.commit()
@@ -146,6 +150,6 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         admin = crud.get_admin_by_username(db, username)
         if not admin or not admin.is_active:
             raise credentials_exception
-    elif user_type != "admin":
+    else:
         raise credentials_exception
     return {"username": username, "type": user_type}

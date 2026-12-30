@@ -15,28 +15,28 @@ class BackupRetentionTests(unittest.TestCase):
         self.assertIn('backup_retention_days', migration)
         self.assertIn('down_revision = "g9a0b1c2d3e4"', migration)
 
-    def test_backups_router_applies_retention(self):
-        source = (ROOT / 'backend' / 'routers' / 'backups.py').read_text(encoding='utf-8')
-        self.assertIn('def _apply_retention(db)', source)
-        self.assertIn('timedelta(days=days)', source)
-        self.assertIn('shutil.rmtree', source)
-        # Runs after a successful manual backup and on list (scheduled path).
-        self.assertGreaterEqual(source.count('_apply_retention(db)'), 2)
-        # 0 disables cleanup.
-        self.assertIn('if days <= 0:', source)
+    def test_native_maintenance_owns_retention(self):
+        router = (ROOT / 'backend' / 'routers' / 'backups.py').read_text(encoding='utf-8')
+        native = (ROOT / 'scripts' / 'pvnetwork_lifecycle.py').read_text(encoding='utf-8')
+        self.assertNotIn('shutil.rmtree', router)
+        self.assertNotIn('_apply_retention', router)
+        self.assertIn('prune_native_backups(days)', native)
 
-    def test_security_api_exposes_and_persists_retention(self):
-        source = (ROOT / 'backend' / 'routers' / 'security.py').read_text(encoding='utf-8')
-        self.assertIn("'backup_retention_days':int(getattr(r,'backup_retention_days',10) or 10)", source)
-        self.assertIn('r.backup_retention_days=max(0,int(q.backup_retention_days))', source)
-        self.assertIn('backup_retention_days:int=Field(10,ge=0,le=3650)', source)
+    def test_retention_rejects_bad_values_and_other_settings(self):
+        from backend.routers.security import RetentionIn
+        from pydantic import ValidationError
+        for invalid in (-1, 3651, 0.3, None, True, ""):
+            with self.subTest(value=invalid), self.assertRaises(ValidationError):
+                RetentionIn(backup_retention_days=invalid)
+        with self.assertRaises(ValidationError):
+            RetentionIn(backup_retention_days=0, ip_allowlist_enabled=False)
 
     def test_backup_panel_has_retention_field(self):
         page = (ROOT / 'frontend' / 'src' / 'components' / 'BackupRestorePanel.jsx').read_text(encoding='utf-8')
         self.assertIn('retention-input', page)
         self.assertIn('saveRetention', page)
         page = page.replace(chr(39), chr(34))
-        self.assertIn('put("/security/"', page)
+        self.assertIn('put("/security/backup-retention"', page)
 
     def test_retention_labels_translated(self):
         langs = ['en', 'fa', 'ar', 'es', 'id', 'ja', 'pt_BR', 'ru', 'tr', 'uk', 'vi', 'zh_CN', 'zh_TW']

@@ -1,4 +1,13 @@
 {
+  "otpOrRecovery": "認証コードまたはリカバリーコード（有効な場合）",
+  "loginLimited": "試行回数が多すぎます。1 分後に再試行してください。",
+  "loginUnavailable": "ログインできません。接続を確認して再試行してください。",
+  "loginSecondFactor": "有効な6桁のコードか未使用のリカバリーコードを入力してください。",
+  "previousPage": "前のページ",
+  "nextPage": "次のページ",
+  "pageNumber": "{{page}} / {{total}} ページ",
+  "backupRecorded": "作成時に確認済み。ダウンロード時に再確認します。",
+  "usersStale": "更新できません。直前の一覧を表示しています。",
   "accountOperationResults": "{{completed}} 件が完了 · {{failed}} 件は要確認",
   "activeAndInactive": "Active & Inactive",
   "activeUsers": "有効ユーザー",

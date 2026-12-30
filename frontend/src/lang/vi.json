@@ -1,4 +1,13 @@
 {
+  "otpOrRecovery": "Mã xác thực hoặc mã khôi phục (nếu đã bật)",
+  "loginLimited": "Quá nhiều lần thử. Hãy thử lại sau một phút.",
+  "loginUnavailable": "Không thể đăng nhập. Kiểm tra kết nối và thử lại.",
+  "loginSecondFactor": "Nhập mã sáu chữ số hợp lệ hoặc mã khôi phục chưa dùng.",
+  "previousPage": "Trang trước",
+  "nextPage": "Trang sau",
+  "pageNumber": "Trang {{page}} / {{total}}",
+  "backupRecorded": "Đã kiểm tra khi tạo. Sẽ kiểm tra lại khi tải xuống.",
+  "usersStale": "Không thể làm mới. Đang hiển thị danh sách gần nhất.",
   "accountOperationResults": "{{completed}} đã hoàn tất · {{failed}} cần xem lại",
   "activeAndInactive": "Active & Inactive",
   "activeUsers": "Người dùng hoạt động",

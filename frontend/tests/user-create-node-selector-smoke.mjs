@@ -48,12 +48,27 @@ for (const language of languages) {
 
     const page = await context.newPage();
     const mutations = [];
+    // At phone width open the dialog before the node request finishes. Check
+    // the first committed set of controls as well as the final POST.
+    let releaseNodes;
+    const nodesReady = new Promise(resolve => { releaseNodes = resolve; });
+    if (width !== 390) releaseNodes();
+    await page.addInitScript(() => {
+      const observer = new MutationObserver(() => {
+        const inputs = [...document.querySelectorAll('.create-user-node input')];
+        if (!inputs.length) return;
+        window.initialNodes = inputs.filter(input => input.checked).map(input => input.closest('label').innerText.trim());
+        observer.disconnect();
+      });
+      observer.observe(document, { childList: true, subtree: true });
+    });
     page.on('dialog', dialog => dialog.dismiss());
     await page.route('**/api/**', async route => {
       const request = route.request();
       const url = new URL(request.url());
       const path = url.pathname.replace(/^\/api/, '');
       const method = request.method();
+      if (path === '/nodes/' || path === '/nodes') await nodesReady;
       if (method === 'POST' && (path === '/users/' || path === '/users')) {
         let body = null;
         try { body = request.postDataJSON(); } catch { body = null; }
@@ -71,6 +86,12 @@ for (const language of languages) {
 
       const selector = page.locator('.create-user-nodes');
       await selector.waitFor({ state: 'visible', timeout: 5000 });
+      releaseNodes();
+      await page.waitForFunction(() => Array.isArray(window.initialNodes), null, { timeout: 5000 });
+      const initialNodes = await page.evaluate(() => window.initialNodes.sort());
+      if (initialNodes.join('|') !== 'Demo Europe|Demo USA') {
+        failures.push(`${language} ${width}: incorrect first selection ${JSON.stringify(initialNodes)}`);
+      }
       const metrics = await page.evaluate(() => ({
         sw: document.documentElement.scrollWidth,
         iw: window.innerWidth,
@@ -99,8 +120,11 @@ for (const language of languages) {
 
       await usa.uncheck();
       await page.locator('#new-user-name').fill(`demo${width}`.slice(0, 10));
-      await page.getByRole('button', { name: /create user|ایجاد کاربر/i }).last().click();
-      await page.waitForTimeout(300);
+      await Promise.all([
+        page.waitForResponse(res => res.request().method() === 'POST' && /^\/api\/users\/?$/.test(new URL(res.url()).pathname),
+          { timeout: 5000 }),
+        page.getByRole('button', { name: /create user|ایجاد کاربر/i }).last().click(),
+      ]);
 
       const create = mutations.find(item => item.method === 'POST' && (item.path === '/users/' || item.path === '/users'));
       if (!create) failures.push(`${language} ${width}: create-user request missing`);
@@ -110,6 +134,7 @@ for (const language of languages) {
     } catch (error) {
       failures.push(`${language} ${width}: ${error.message}`);
     } finally {
+      releaseNodes();
       await context.close();
       await browser.close();
     }

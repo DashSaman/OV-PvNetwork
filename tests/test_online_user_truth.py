@@ -150,9 +150,9 @@ class OnlineUserTruthAsyncTests(unittest.IsolatedAsyncioTestCase):
         users_router = (ROOT / 'backend/routers/users.py').read_text()
         user_page = (ROOT / 'frontend/src/pages/UserManagement.jsx').read_text()
         self.assertIn('@router.get("/presence"', users_router)
-        self.assertIn("apiClient.get('/users/presence')", user_page)
-        self.assertIn('setInterval(fetchPresence, 1000)', user_page)
-        self.assertNotIn('setInterval(fetchUsers, 10000)', user_page)
+        self.assertIn("apiClient.get('/users/presence', { signal })", user_page)
+        self.assertIn('startVisiblePolling(fetchPresence, 1000)', user_page)
+        self.assertIn('startVisiblePolling(() => fetchUsers(false, true), 30000)', user_page)
 
 
 if __name__ == "__main__":

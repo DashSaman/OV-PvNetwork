@@ -1,3 +1,5 @@
+import { startVisiblePolling } from '../utils/visiblePolling.mjs';
+import { nodeRequestError } from '../utils/nodeRequestError.mjs';
 import { Suspense, lazy } from 'react';
 import { t } from "../i18n";
 // PVN-1016: recharts live chart in its own lazy chunk (bundle budget).
@@ -255,6 +257,7 @@ const ServerStats = () => {
   const [stats, setStats] = useState(null);
   const [nodes, setNodes] = useState([]);
   const [dashboardError, setDashboardError] = useState('');
+  const [serverError, setServerError] = useState('');
   const [nodeMetrics, setNodeMetrics] = useState({});
   const [presence, setPresence] = useState({ online_users: null });
   const [history, setHistory] = useState([]);
@@ -299,16 +302,18 @@ const ServerStats = () => {
   }, []);
   useEffect(() => {
     let active = true;
-    const fetchServer = async () => {
+    const fetchServer = async signal => {
       try {
         const response = await apiClient.get('/server/info', {
+          signal,
           timeout: 10000
         });
         if (active && response.data?.success) {
           setStats(response.data.data);
+          setServerError('');
         }
       } catch (error) {
-        if (active) setDashboardError(error?.response?.data?.detail || error.message || 'Unable to load server information.');
+        if (active) setServerError(nodeRequestError(error, {}, 'Unable to load server information.'));
       }
     };
     const fetchNodes = async () => {
@@ -320,17 +325,14 @@ const ServerStats = () => {
           setNodes(response.data.data || []);
         }
       } catch (error) {
-        if (active) setDashboardError(error?.response?.data?.detail || error.message || 'Unable to load nodes.');
+        if (active) setDashboardError(nodeRequestError(error, {}, 'Unable to load nodes.'));
       }
     };
-    fetchServer();
     fetchNodes();
-    const serverTimer = setInterval(fetchServer, 15000);
-    const onlineTimer = null;
+    const stopServer = startVisiblePolling(fetchServer, 15000);
     return () => {
       active = false;
-      clearInterval(serverTimer);
-      clearInterval(onlineTimer);
+      stopServer();
     };
   }, []);
   useEffect(() => {
@@ -340,7 +342,7 @@ const ServerStats = () => {
     let active = true;
 
     // PVNETWORK_DASHBOARD_AGGREGATED_POLL_V1
-    const pollNodes = async () => {
+    const pollNodes = async signal => {
       if (
         !active ||
         pollBusy.current ||
@@ -354,6 +356,7 @@ const ServerStats = () => {
       pollBusy.current = true;
       try {
         const response = await apiClient.get('/server/dashboard-live', {
+          signal,
           timeout: 10000
         });
         const payload =
@@ -536,11 +539,10 @@ const ServerStats = () => {
         pollBusy.current = false;
       }
     };
-    pollNodes();
-    const timer = setInterval(pollNodes, SAMPLE_INTERVAL);
+    const stopNodes = startVisiblePolling(pollNodes, SAMPLE_INTERVAL);
     return () => {
       active = false;
-      clearInterval(timer);
+      stopNodes();
     };
   }, [nodes]);
   const totals = useMemo(() => {
@@ -583,8 +585,8 @@ const ServerStats = () => {
   }, [nodes, nodeMetrics, presence]);
   const liveReady = totals.sampledNodes > 0;
   return <div id="dashboard-view" className="view ovdash" data-theme={themeMode}>
-      {dashboardError && <div className="monitor-form">
-        <p className="error-message" role="alert">{dashboardError}</p>
+      {(dashboardError || serverError) && <div className="monitor-form">
+        <p className="error-message" role="alert">{dashboardError || serverError}</p>
         <button className="btn" onClick={() => window.location.reload()}>
           {t('retry', 'Retry')}
         </button>
@@ -697,7 +699,7 @@ const ServerStats = () => {
           --ov-text:
             #0f172a;
           --ov-muted:
-            #475569;
+            #334155;
           --ov-subtle:
             #64748b;
           --ov-hero-bg:

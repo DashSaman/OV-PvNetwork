@@ -1,4 +1,6 @@
-import { useState, useEffect, useMemo } from 'react';
+import { mergePresence, startVisiblePolling } from '../utils/visiblePolling.mjs';
+import { nodeRequestError } from '../utils/nodeRequestError.mjs';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import apiClient from '../services/api';
 import UserTable from '../components/UserTable';
 import AddUserModal from '../components/AddUserModal';
@@ -16,6 +18,7 @@ import { BsPersonFill, BsPersonCheckFill, BsPersonXFill } from 'react-icons/bs';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 const ITEMS_PER_PAGE = 10;
+const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 const UserManagement = () => {
   const [users, setUsers] = useState([]);
   const [presenceOnline, setPresenceOnline] = useState(null);
@@ -27,13 +30,13 @@ const UserManagement = () => {
   });
   const [anyConnectBusy, setAnyConnectBusy] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoadedUsers, setHasLoadedUsers] = useState(false);
   const [error, setError] = useState('');
 
-  const errorText = exception =>
-    exception?.response?.data?.detail ||
-    exception?.response?.data?.msg ||
-    exception?.message ||
-    'Unable to complete the request.';
+  const errorText = exception => nodeRequestError(exception, {}, t('feature.loadFailed'));
+  const [listError, setListError] = useState('');
+  const listRequest = useRef(null);
+  const latestPresence = useRef(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isRenewModalOpen, setIsRenewModalOpen] = useState(false);
@@ -68,40 +71,44 @@ const UserManagement = () => {
       setReseller(null);
     }
   };
-  const fetchUsers = async (showLoading = true) => {
+  const fetchUsers = async (showLoading = true, periodic = false) => {
+    if (periodic && listRequest.current) return;
+    listRequest.current?.abort();
+    const request = new AbortController();
+    listRequest.current = request;
     if (showLoading) setIsLoading(true);
-    setError('');
+    const previousPresence = latestPresence.current;
     try {
-      const response = await apiClient.get('/users/');
+      const response = await apiClient.get('/users/', { signal: request.signal });
+      if (request.signal.aborted) return;
       if (!response.data.success || !Array.isArray(response.data.data)) {
-        throw new Error(response.data.msg || 'Unable to load users.');
+        throw new Error(t('feature.loadFailed'));
       }
-      setUsers(response.data.data);
+      const received = response.data.data;
+      setUsers(previousPresence !== latestPresence.current
+        ? mergePresence(received, latestPresence.current) : received);
+      setHasLoadedUsers(true);
+      setListError('');
     } catch (exception) {
-      setError(errorText(exception));
-      setUsers([]);
+      if (!request.signal.aborted) setListError(errorText(exception));
     } finally {
-      if (showLoading) setIsLoading(false);
+      if (listRequest.current === request) {
+        listRequest.current = null;
+        setIsLoading(false);
+      }
     }
   };
-  const fetchPresence = async () => {
+  const fetchPresence = async signal => {
     try {
-      const response = await apiClient.get('/users/presence');
-      if (!response.data?.success) return;
+      const response = await apiClient.get('/users/presence', { signal });
+      if (signal.aborted || !response.data?.success) return;
       const payload = response.data.data || {};
-      const counts = payload.counts_by_uuid || {};
+      const counts = payload.counts_by_uuid;
+      if (!counts || typeof counts !== 'object' || Array.isArray(counts)) return;
+      latestPresence.current = counts;
       setPresenceOnline(Number(payload.online_users || 0));
       setPresenceRates(payload.rates_bps_by_uuid || {});
-      setUsers(previous => previous.map(item => {
-        const count = Number(counts[item.uuid] || 0);
-        const nextOnline = count > 0;
-        const currentOnlineCount = Number(item.online_count || 0);
-        const nextRate = Number((payload.rates_bps_by_uuid || {})[item.uuid] || 0);
-        if (currentOnlineCount === count && Boolean(item.is_online) === nextOnline && Number(item.live_bps || 0) === nextRate) {
-          return item;
-        }
-        return { ...item, online_count: count, is_online: nextOnline, live_bps: Number((payload.rates_bps_by_uuid || {})[item.uuid] || 0) };
-      }));
+      setUsers(previous => mergePresence(previous, counts));
     } catch {
       // Keep the last good presence snapshot on transient polling failures.
     }
@@ -174,21 +181,19 @@ const UserManagement = () => {
   };
 
   useEffect(() => {
-    fetchUsers();
     fetchNodes();
     fetchSubscriptionSettings();
     fetchAnyConnectSettings();
     refreshResellerProfile();
     fetchActiveRenameJobs();
 
-    fetchPresence();
-    // Lightweight shared presence refresh keeps Dashboard and Users on the same snapshot.
-    const liveStatusTimer = setInterval(fetchPresence, 1000);
-    // Keep non-presence user fields eventually fresh without polling the full list every second.
-    const userRefreshTimer = setInterval(() => fetchUsers(false), 30000);
+    const stopPresence = startVisiblePolling(fetchPresence, 1000);
+    const stopUsers = startVisiblePolling(() => fetchUsers(false, true), 30000);
     return () => {
-      clearInterval(liveStatusTimer);
-      clearInterval(userRefreshTimer);
+      stopPresence();
+      stopUsers();
+      listRequest.current?.abort();
+      listRequest.current = null;
     };
     // Polling callbacks intentionally use the mount-time function set; state updates are functional/server-derived.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -208,10 +213,11 @@ const UserManagement = () => {
 
   // Filter, sort and then paginate users.
   const filteredUsers = useMemo(() => {
+    const needle = searchTerm.toLowerCase();
     const filtered = users.filter(user =>
       String(user.name || '')
         .toLowerCase()
-        .includes(searchTerm.toLowerCase())
+        .includes(needle)
     );
 
     const creationId = user => {
@@ -248,21 +254,13 @@ const UserManagement = () => {
       return Number.isFinite(value) ? value : 0;
     };
 
-    const compareNames = (left, right) =>
-      String(left.name || '').localeCompare(
-        String(right.name || ''),
-        undefined,
-        {
-          numeric: true,
-          sensitivity: 'base'
-        }
-      );
+    const compareNames = (left, right) => byName.compare(left.name || '', right.name || '');
 
     const newestFallback = (left, right) =>
       creationId(right) - creationId(left) ||
       compareNames(left, right);
 
-    return [...filtered].sort((left, right) => {
+    return filtered.sort((left, right) => {
       switch (sortMode) {
         case 'oldest':
           return (
@@ -364,16 +362,17 @@ const UserManagement = () => {
     ITEMS_PER_PAGE
   );
 
+  const page = Math.min(currentPage, totalPages || 1);
   const paginatedUsers = useMemo(() => {
     const startIndex =
-      (currentPage - 1) *
+      (page - 1) *
       ITEMS_PER_PAGE;
 
     return filteredUsers.slice(
       startIndex,
       startIndex + ITEMS_PER_PAGE
     );
-  }, [filteredUsers, currentPage]);
+  }, [filteredUsers, page]);
 
   const handleSearchChange = event => {
     setSearchTerm(event.target.value);
@@ -404,12 +403,7 @@ const UserManagement = () => {
       fetchUsers();
       refreshResellerProfile();
     } catch (exception) {
-      alert(
-        exception?.response?.data?.detail ||
-        exception?.response?.data?.msg ||
-        exception?.message ||
-        t("ui.220fb63dddff")
-      );
+      alert(errorText(exception));
     }
   };
   const handleToggleStatus = async user => {
@@ -670,9 +664,14 @@ const UserManagement = () => {
         </div>
       </div>
 
+      {listError && <div className="monitor-form">
+        <p className="error-message" role="alert">{hasLoadedUsers ? t('usersStale') : listError}</p>
+        <button className="btn" disabled={isLoading} onClick={() => fetchUsers()}>{t('retry')}</button>
+      </div>}
       {error && <div className="monitor-form">
         <p className="error-message" role="alert">{error}</p>
         <button className="btn" disabled={isLoading} onClick={() => {
+          setError('');
           fetchUsers();
           fetchNodes();
           fetchSubscriptionSettings();
@@ -682,6 +681,8 @@ const UserManagement = () => {
         </button>
       </div>}
 
+      {!hasLoadedUsers && isLoading && <div className="ov-page-loader" role="status">{t('loading')}</div>}
+      {hasLoadedUsers && <>
       <div className="stats-grid" style={{
       marginBottom: '30px',
       display: 'flex',
@@ -759,10 +760,11 @@ const UserManagement = () => {
           </select>
         </div>
 
-        <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
+        <Pagination currentPage={page} totalPages={totalPages} onPageChange={setCurrentPage} />
       </div>
 
       <UserTable users={paginatedUsers} ratesByUuid={presenceRates} isLoading={isLoading} onDelete={handleDelete} onDownload={handleOpenDownloadModal} onAnyConnect={handleOpenAnyConnect} onRouterOpenVpn={handleOpenRouterOpenVpn} routerOpenVpnNodeIds={routerHealthyNodeIds} onToggleAnyConnect={handleToggleAnyConnect} anyConnectBusy={anyConnectBusy} onEdit={handleEdit} onRenew={handleRenew} onToggleStatus={handleToggleStatus} onResetUsage={handleResetUsage} onViewDomainHistory={handleOpenDomainHistory} canViewDomainHistory={userRole === 'main_admin'} canDeleteUnlimited={userRole === 'main_admin'} getSubscriptionLink={getSubscriptionLink} availableNodes={nodes} userRole={userRole} onQuickSave={handleQuickSave} onRename={handleOpenRename} busyUserUuids={Object.keys(busyRenameJobs)} />
+      </>}
       {isAddModalOpen && <AddUserModal onClose={() => setIsAddModalOpen(false)} onUserAdded={handleUserAdded} userRole={userRole} anyConnectDefaultEnabled={Boolean(anyConnectSettings.default_enabled)} nodes={nodes} />}
       {isEditModalOpen && <EditUserModal user={selectedUser} onClose={() => setIsEditModalOpen(false)} onUserUpdated={handleUserUpdated} userRole={userRole} />}
       {isRenewModalOpen && <RenewUserModal user={selectedUser} onClose={() => setIsRenewModalOpen(false)} onRenewed={handleUserRenewed} />}

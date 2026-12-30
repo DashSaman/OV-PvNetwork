@@ -40,6 +40,7 @@ export const AuthProvider = ({ children }) => {
     formData.append('password', password);
     formData.append('client_secret', otp || '');
     const response = await apiClient.post('/login', formData, {
+      skipAuth: true,
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     });
     const newToken = response.data.access_token;

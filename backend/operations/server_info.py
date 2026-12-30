@@ -1,21 +1,22 @@
 import psutil
 import time
-from fastapi import HTTPException
 
 from backend.logger import logger
 from backend.schema.output import ServerInfo, ResponseModel
 
 
-async def get_server_info() -> ServerInfo:
+async def get_server_info() -> ServerInfo | ResponseModel:
     try:
+        memory = psutil.virtual_memory()
+        disk = psutil.disk_usage("/")
         return ServerInfo(
             cpu=psutil.cpu_percent(interval=None),
-            memory_total=psutil.virtual_memory().total,
-            memory_used=psutil.virtual_memory().used,
-            memory_percent=psutil.virtual_memory().percent,
-            disk_total=psutil.disk_usage("/").total,
-            disk_used=psutil.disk_usage("/").used,
-            disk_percent=psutil.disk_usage("/").percent,
+            memory_total=memory.total,
+            memory_used=memory.used,
+            memory_percent=memory.percent,
+            disk_total=disk.total,
+            disk_used=disk.used,
+            disk_percent=disk.percent,
             uptime=int(time.time() - psutil.boot_time()),
         )
     except Exception as e:

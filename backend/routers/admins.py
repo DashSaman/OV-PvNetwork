@@ -4,6 +4,7 @@ import time
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from typing import Literal
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from backend.db.engine import get_db
@@ -56,12 +57,12 @@ async def get_all_admins(
 ):
     _main_admin_only(user)
     result = crud.get_all_admins(db)
-    users = crud.get_all_users(db)
+    counts = dict(db.query(User.owner, func.count()).group_by(User.owner).all())
 
     admin_list = []
     for admin in result:
-        admin_data = Admins.from_orm(admin)
-        admin_data.users_count = sum(1 for u in users if u.owner == admin.username)
+        admin_data = Admins.model_validate(admin, from_attributes=True)
+        admin_data.users_count = counts.get(admin.username, 0)
         admin_data.quota_remaining = max(0, int(admin.quota_total or 0) - int(admin.quota_used or 0))
         admin_data.unlimited_quota_remaining = max(0, int(admin.unlimited_quota_total or 0) - int(admin.unlimited_quota_used or 0))
         admin_list.append(admin_data)

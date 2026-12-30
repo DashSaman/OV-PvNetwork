@@ -55,8 +55,9 @@ await page.route('**/api/**', async route => {
 
 try {
   await page.goto(`${baseUrl}/users`, { waitUntil: 'domcontentloaded', timeout: 10000 });
-  await page.locator('#root').waitFor({ state: 'attached', timeout: 5000 });
-  await page.waitForTimeout(250);
+  // The root exists before the lazy route or its user request has completed.
+  await page.locator('.pv-users-table tbody td:first-child').getByText(payload, { exact: true })
+    .waitFor({ state: 'visible', timeout: 10000 });
   const state = await page.evaluate(payloadValue => ({
     text: document.body.innerText,
     executed: Boolean(globalThis.__pvnXss),

@@ -1,3 +1,4 @@
+import { nodeRequestError } from '../utils/nodeRequestError.mjs';
 import ModalOverlay from '../components/ModalOverlay';
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import { FiUsers, FiSearch } from 'react-icons/fi';
@@ -24,10 +25,7 @@ const AdminManagement = () => {
     const { t } = useTranslation();
 
     const errorText = useCallback(exception =>
-        exception?.response?.data?.detail ||
-        exception?.response?.data?.msg ||
-        exception?.message ||
-        t('unableToLoadAdmins', 'Unable to load administrators.'), [t]);
+        nodeRequestError(exception, {}, t('unableToLoadAdmins', 'Unable to load administrators.')), [t]);
 
     const [searchTerm, setSearchTerm] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
@@ -57,10 +55,11 @@ const AdminManagement = () => {
         admin.username.toLowerCase().includes(searchTerm.toLowerCase())
     ), [admins, searchTerm]);
     const totalPages = Math.ceil(filteredAdmins.length / ITEMS_PER_PAGE);
+    const page = Math.min(currentPage, totalPages || 1);
     const paginatedAdmins = useMemo(() => {
-        const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+        const startIndex = (page - 1) * ITEMS_PER_PAGE;
         return filteredAdmins.slice(startIndex, startIndex + ITEMS_PER_PAGE);
-    }, [filteredAdmins, currentPage]);
+    }, [filteredAdmins, page]);
 
     const handleSearchChange = event => {
         setSearchTerm(event.target.value);
@@ -137,7 +136,7 @@ const AdminManagement = () => {
                     <input type="text" placeholder={t('searchByUsername')} value={searchTerm}
                         onChange={handleSearchChange} className="search-input" />
                 </div>
-                <Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={setCurrentPage} />
+                <Pagination currentPage={page} totalPages={totalPages} onPageChange={setCurrentPage} />
             </div>
             <AdminTable admins={paginatedAdmins} isLoading={isLoading}
                 onEdit={handleOpenEditModal} onDelete={handleDelete} />

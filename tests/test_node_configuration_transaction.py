@@ -7,6 +7,7 @@ import io
 import tarfile
 import shutil
 import json
+import socket
 import unittest
 from unittest.mock import patch
 
@@ -27,6 +28,11 @@ class NodeConfigurationTransactionTests(unittest.TestCase):
         spec=importlib.util.spec_from_file_location('node_configuration',ROOT/'scripts/pvnetwork_node_configure.py')
         self.module=importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules,{'pvnetwork_node_install':self.node}):spec.loader.exec_module(self.module)
+        # A runner may already have HTTPS on 443. Plan against our synthetic
+        # node's listeners and exercise real socket discovery separately below.
+        self.read_host_facts = self.node.host_facts
+        self.listeners = {('udp', 1194)}
+        self.enterContext(patch.object(self.node, 'host_facts', return_value={'listeners': self.listeners}))
         self.module.SERVER=self.server;self.module.TEMPLATES=[self.template]
         self.module.PROFILES=self.root;self.module.PKI=fixture.pki
         self.record={'id':'a'*24,'phase':'finalized','configuration':{'host':'api.example.com','mode':'fresh','protocol':'udp','ovpn_port':1194}}
@@ -66,9 +72,21 @@ class NodeConfigurationTransactionTests(unittest.TestCase):
 
     def test_new_port_conflict_refuses_before_any_file_write(self):
         original=self.server.read_bytes()
-        with patch.object(self.node,'host_facts',return_value={'listeners':{('tcp',443)}}):
-            with self.assertRaises(ValueError):self.module.prepare(self.record,self.request(protocol='tcp',ovpn_port=443))
+        self.listeners.add(('tcp', 443))
+        with self.assertRaisesRegex(ValueError, 'requested VPN port is occupied'):
+            self.module.prepare(self.record,self.request(protocol='tcp',ovpn_port=443))
         self.assertEqual(self.server.read_bytes(),original)
+
+    def test_real_listener_is_detected_and_preserved(self):
+        original = self.server.read_bytes()
+        with socket.socket() as listener, patch.object(self.node, 'host_facts', self.read_host_facts):
+            listener.bind(('127.0.0.1', 0))
+            listener.listen(1)
+            port = listener.getsockname()[1]
+            with self.assertRaisesRegex(ValueError, 'requested VPN port is occupied'):
+                self.module.prepare(self.record, self.request(protocol='tcp', ovpn_port=port))
+            self.assertTrue(listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN))
+        self.assertEqual(self.server.read_bytes(), original)
 
     def test_conflicting_own_profile_or_stale_journal_refuses_before_any_write(self):
         original=self.server.read_bytes();self.fixture.profile.write_bytes(self.fixture.content('bob'))

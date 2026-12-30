@@ -1,3 +1,4 @@
+import { nodeRequestError } from '../utils/nodeRequestError.mjs';
 import { t } from "../i18n";
 import { useEffect, useMemo, useState } from 'react';
 import apiClient from '../services/api';
@@ -57,11 +58,7 @@ export default function OperationsCenter() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
-  const errorText = exception =>
-    exception?.response?.data?.detail ||
-    exception?.response?.data?.msg ||
-    exception?.message ||
-    'Operation failed. Please try again.';
+  const errorText = exception => nodeRequestError(exception, {}, t('feature.loadFailed'));
 
   const load = async () => {
     setLoading(true);

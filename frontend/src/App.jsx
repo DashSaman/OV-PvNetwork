@@ -1,19 +1,18 @@
-import { t } from "./i18n";
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import LoginPage from './pages/LoginPage';
 import DashboardLayout from './pages/DashboardLayout';
-import DashboardHome from './pages/DashboardHome';
-import UserManagement from './pages/UserManagement';
-import NodeManagement from './pages/NodeManagement';
-import AdminManagement from './pages/AdminManagement';
-import ResellerNodes from './pages/ResellerNodes';
-import MonitoringSettings from './pages/MonitoringSettings';
-import FleetManagement from './pages/FleetManagement';
+const DashboardHome = lazy(() => import('./pages/DashboardHome'));
+const UserManagement = lazy(() => import('./pages/UserManagement'));
+const NodeManagement = lazy(() => import('./pages/NodeManagement'));
+const AdminManagement = lazy(() => import('./pages/AdminManagement'));
+const ResellerNodes = lazy(() => import('./pages/ResellerNodes'));
+const MonitoringSettings = lazy(() => import('./pages/MonitoringSettings'));
+const FleetManagement = lazy(() => import('./pages/FleetManagement'));
 const SecuritySettings = lazy(() => import('./pages/SecuritySettings'));
-import OperationsCenter from './pages/OperationsCenter';
-import BandwidthControl from './pages/BandwidthControl';
+const OperationsCenter = lazy(() => import('./pages/OperationsCenter'));
+const BandwidthControl = lazy(() => import('./pages/BandwidthControl'));
 import favicon from './assets/fav.webp';
 function App() {
   const {
@@ -40,11 +39,11 @@ function App() {
         {userRole === 'main_admin' && <Route path="admins" element={<AdminManagement />} />}
         {userRole === 'main_admin' && <Route path="monitoring" element={<MonitoringSettings />} />}
         {userRole === 'main_admin' && <Route path="fleet" element={<FleetManagement />} />}
-        {userRole === 'main_admin' && <Route path="security" element={<Suspense fallback={<div className="ov-page-loader">Loading...</div>}><SecuritySettings /></Suspense>} />}
+        {userRole === 'main_admin' && <Route path="security" element={<SecuritySettings />} />}
         {userRole === 'main_admin' && <Route path="operations" element={<OperationsCenter />} />}
         {userRole === 'main_admin' && <Route path="bandwidth" element={<BandwidthControl />} />}
       </Route>
-      <Route path="*" element={<Navigate to={isAuthenticated ? "/" : t("ui.c42c80aa0611")} />} />
+      <Route path="*" element={<Navigate to={isAuthenticated ? "/" : "/login"} />} />
     </Routes>;
 }
 export default App;

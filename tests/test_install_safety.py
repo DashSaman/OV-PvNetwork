@@ -40,7 +40,12 @@ class BootstrapSafetyTests(unittest.TestCase):
             env={**os.environ,'PATH':str(base)+os.pathsep+os.environ['PATH'],
                  'PVNETWORK_REF':'v1.0.41','FIXTURE_ARCHIVE':str(archive),'FIXTURE_HASH':digest,'MARKER':str(marker)}
             args=['bash',str(ROOT/'install.sh')]
-            if os.geteuid()!=0:
+            if (os.geteuid()!=0 and shutil.which('unshare')
+                    and subprocess.run(['unshare','-Ur','--','true'], capture_output=True).returncode == 0):
+                # Exercise the root check in an unprivileged user namespace
+                # where supported, without granting host privileges to scripts.
+                args=['unshare','-Ur','--',*args]
+            elif os.geteuid()!=0:
                 if not shutil.which('sudo'):self.skipTest('root bootstrap fixture requires root or noninteractive sudo')
                 # Only this synthetic archive/curl fixture runs as root. Never
                 # run the actual product installation on the CI runner host.

@@ -1,16 +1,24 @@
+import { startVisiblePolling } from '../utils/visiblePolling.mjs';
 import { t } from "../i18n";
 import { useEffect, useState } from 'react';
 import apiClient from '../services/api';
 const ResellerNodes = () => {
   const [nodes, setNodes] = useState([]);
-  useEffect(() => {
-    const load = () => apiClient.get('/nodes/public-health/').then(r => setNodes(r.data.data || [])).catch(() => setNodes([]));
-    load();
-    const timer = setInterval(load, 15000);
-    return () => clearInterval(timer);
-  }, []);
+  const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => startVisiblePolling(async signal => {
+    try {
+      const response = await apiClient.get('/nodes/public-health/', { signal });
+      if (!signal.aborted) {
+        setNodes(response.data.data || []);
+        setUnavailable(false);
+      }
+    } catch {
+      if (!signal.aborted) setUnavailable(true);
+    }
+  }, 15000), []);
   return <div className="view">
     <div className="view-header"><h2>{t("ui.ff3178cfe5f8")}</h2></div>
+    {unavailable && <p role="alert">{nodes.length ? t('usersStale') : t('feature.loadFailed')}</p>}
     <div className="admin-cards-container">
       {nodes.map(node => <div className="admin-card" key={node.id}>
         <div className="admin-card-header"><div className="admin-info">

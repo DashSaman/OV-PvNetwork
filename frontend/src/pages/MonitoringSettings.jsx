@@ -1,3 +1,4 @@
+import { nodeRequestError } from '../utils/nodeRequestError.mjs';
 import { t } from "../i18n";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiBell, FiSave, FiSend } from 'react-icons/fi';
@@ -43,7 +44,7 @@ export default function MonitoringSettings() {
       }
     } catch (requestError) {
       if (mounted.current) {
-        setError(requestError.response?.data?.detail || requestError.response?.data?.msg || tr('loadFailed'));
+        setError(nodeRequestError(requestError, {}, tr('loadFailed')));
       }
     } finally {
       if (mounted.current) setLoading(false);
@@ -92,7 +93,7 @@ export default function MonitoringSettings() {
       }));
       setMessage(tr('saved'));
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || requestError.response?.data?.msg || tr('loadFailed'));
+      setError(nodeRequestError(requestError, {}, tr('loadFailed')));
     } finally {
       setSaving(false);
     }
@@ -107,7 +108,7 @@ export default function MonitoringSettings() {
       });
       setMessage(tr('testSent'));
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || requestError.response?.data?.msg || tr('testFailed'));
+      setError(nodeRequestError(requestError, {}, tr('testFailed')));
     } finally {
       setTesting(false);
     }

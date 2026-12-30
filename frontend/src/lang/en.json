@@ -1,4 +1,13 @@
 {
+  "otpOrRecovery": "Authenticator or recovery code (if enabled)",
+  "loginLimited": "Too many attempts. Try again in a minute.",
+  "loginUnavailable": "Sign-in is unavailable. Check your connection and try again.",
+  "loginSecondFactor": "Enter a valid six-digit code or an unused recovery code.",
+  "previousPage": "Previous page",
+  "nextPage": "Next page",
+  "pageNumber": "Page {{page}} of {{total}}",
+  "backupRecorded": "Checked at creation. Rechecked on download.",
+  "usersStale": "Refresh failed. Showing the last available list.",
   "tunnelControls": {
     "title": "OpenVPN tunnels",
     "about": "A selection applies to new connections and resets when the gateway restarts.",
