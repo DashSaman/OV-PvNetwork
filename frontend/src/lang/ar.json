@@ -1,4 +1,13 @@
 {
+  "otpOrRecovery": "رمز المصادقة أو الاسترداد (إذا كان مفعلا)",
+  "loginLimited": "محاولات كثيرة. حاول بعد دقيقة.",
+  "loginUnavailable": "تعذر تسجيل الدخول. تحقق من اتصالك وحاول مجددا.",
+  "loginSecondFactor": "أدخل رمزا صالحا من ستة أرقام أو رمز استرداد لم تستخدمه.",
+  "previousPage": "الصفحة السابقة",
+  "nextPage": "الصفحة التالية",
+  "pageNumber": "صفحة {{page}} من {{total}}",
+  "backupRecorded": "تم الفحص عند الإنشاء. يتكرر الفحص عند التنزيل.",
+  "usersStale": "تعذر التحديث. تظهر آخر قائمة متاحة.",
   "accountOperationResults": "اكتمل {{completed}} · يحتاج {{failed}} إلى مراجعة",
   "activeAndInactive": "Active & Inactive",
   "activeUsers": "المستخدمون النشطون",

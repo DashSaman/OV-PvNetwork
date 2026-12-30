@@ -96,6 +96,13 @@ class ScopeRegressionTests(unittest.IsolatedAsyncioTestCase):
         self.assert_auth_rejected(expired)
         self.assert_auth_rejected(revoked)
 
+    async def test_zero_expiry_is_expired_at_both_boundaries(self):
+        raw = "pvn_zero-expiry-fixture"
+        self.add_token(raw, ["users:read"], expires_at=0)
+        self.assert_auth_rejected(raw)
+        response = await self.scoped_request("GET", "/api/users/", raw)
+        self.assertEqual(response.status_code, 401)
+
     async def scoped_request(self, method, path, raw):
         guard = security_middleware.ApiScopeMiddleware(app=lambda scope, receive, send: None)
         request = DummyRequest(path, method, raw)

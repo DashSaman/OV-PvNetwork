@@ -1,7 +1,10 @@
 from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import BigInteger, ForeignKey, Index, UniqueConstraint, CheckConstraint, String, Text
+from sqlalchemy import BigInteger, Integer, ForeignKey, Index, UniqueConstraint, CheckConstraint, String, Text
 from .engine import Base
 from datetime import date
+
+# SQLite generates row IDs only for a primary key spelled exactly INTEGER.
+AUTO_ID = BigInteger().with_variant(Integer, "sqlite")
 
 
 class User(Base):
@@ -59,7 +62,7 @@ class Admin(Base):
 class ResellerCreditTransaction(Base):
     __tablename__ = "reseller_credit_transactions"
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    id: Mapped[int] = mapped_column(AUTO_ID, primary_key=True)
     admin_id: Mapped[int] = mapped_column(ForeignKey("admins.id", ondelete="CASCADE"), nullable=False)
     amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
     balance_after: Mapped[int] = mapped_column(BigInteger, nullable=False)
@@ -284,7 +287,7 @@ class DomainActivity(Base):
     __tablename__ = "domain_activity"
 
     id: Mapped[int] = mapped_column(
-        BigInteger,
+        AUTO_ID,
         primary_key=True,
         autoincrement=True,
     )
@@ -372,7 +375,7 @@ class MonitoringSettings(Base):
 
 class AuditLog(Base):
     __tablename__='audit_logs'
-    id: Mapped[int]=mapped_column(BigInteger,primary_key=True)
+    id: Mapped[int]=mapped_column(AUTO_ID, primary_key=True)
     actor: Mapped[str]=mapped_column(String(128),nullable=False); actor_type: Mapped[str]=mapped_column(String(32),nullable=False)
     action: Mapped[str]=mapped_column(String(16),nullable=False); resource: Mapped[str]=mapped_column(String(512),nullable=False)
     status_code: Mapped[int]=mapped_column(nullable=False); success: Mapped[bool]=mapped_column(nullable=False)
@@ -392,7 +395,7 @@ class SecuritySettings(Base):
     backup_retention_days: Mapped[int]=mapped_column(default=10,nullable=False)
 class PrincipalSecurity(Base):
     __tablename__='principal_security'
-    id: Mapped[int]=mapped_column(BigInteger,primary_key=True)
+    id: Mapped[int]=mapped_column(AUTO_ID, primary_key=True)
     username: Mapped[str]=mapped_column(String(128),nullable=False)
     principal_type: Mapped[str]=mapped_column(String(32),nullable=False)
     totp_secret_encrypted: Mapped[str]=mapped_column(nullable=True)
@@ -401,7 +404,7 @@ class PrincipalSecurity(Base):
     __table_args__=(UniqueConstraint('username','principal_type',name='uq_principal_security'),)
 class RecoveryCode(Base):
     __tablename__='two_factor_recovery_codes'
-    id: Mapped[int]=mapped_column(BigInteger,primary_key=True)
+    id: Mapped[int]=mapped_column(AUTO_ID, primary_key=True)
     username: Mapped[str]=mapped_column(String(128),nullable=False)
     principal_type: Mapped[str]=mapped_column(String(32),nullable=False)
     code_hash: Mapped[str]=mapped_column(String(128),nullable=False)
@@ -410,7 +413,7 @@ class RecoveryCode(Base):
 
 class ApiToken(Base):
     __tablename__='api_tokens'
-    id: Mapped[int]=mapped_column(BigInteger,primary_key=True)
+    id: Mapped[int]=mapped_column(AUTO_ID, primary_key=True)
     name: Mapped[str]=mapped_column(String(128),nullable=False)
     token_prefix: Mapped[str]=mapped_column(String(16),nullable=False)
     token_hash: Mapped[str]=mapped_column(String(64),nullable=False,unique=True)
@@ -423,7 +426,7 @@ class ApiToken(Base):
 
 class UsageHistory(Base):
     __tablename__='usage_history'
-    id: Mapped[int]=mapped_column(BigInteger,primary_key=True)
+    id: Mapped[int]=mapped_column(AUTO_ID, primary_key=True)
     user_uuid: Mapped[str]=mapped_column(ForeignKey('users.uuid',ondelete='CASCADE'),nullable=False)
     used: Mapped[int]=mapped_column(BigInteger,nullable=False)
     total: Mapped[int]=mapped_column(BigInteger,nullable=True)

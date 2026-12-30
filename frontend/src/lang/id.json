@@ -1,4 +1,13 @@
 {
+  "otpOrRecovery": "Kode autentikasi atau pemulihan (jika aktif)",
+  "loginLimited": "Terlalu banyak percobaan. Coba lagi dalam satu menit.",
+  "loginUnavailable": "Tidak dapat masuk. Periksa koneksi lalu coba lagi.",
+  "loginSecondFactor": "Masukkan enam digit yang valid atau kode pemulihan yang belum digunakan.",
+  "previousPage": "Halaman sebelumnya",
+  "nextPage": "Halaman berikutnya",
+  "pageNumber": "Halaman {{page}} dari {{total}}",
+  "backupRecorded": "Diperiksa saat dibuat dan diperiksa ulang saat diunduh.",
+  "usersStale": "Pembaruan gagal. Daftar terakhir ditampilkan.",
   "accountOperationResults": "{{completed}} selesai · {{failed}} perlu ditinjau",
   "activeAndInactive": "Active & Inactive",
   "activeUsers": "Pengguna aktif",

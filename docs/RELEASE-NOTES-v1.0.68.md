@@ -1,0 +1,19 @@
+# PVN-1056 · v1.0.68 source candidate
+
+[فارسی](RELEASE-NOTES-v1.0.68.fa.md)
+
+## What changes from v1.0.67
+
+- **Sign in.** Use a six-digit authenticator code or an unused recovery code when two-factor authentication is enabled. Persian and Arabic numerals work. A busy form prevents repeat submissions. A rate limit, connection error and second-factor error now have different messages.
+- **Users.** A failed refresh leaves the previous list in view with a warning and a retry button. When the last page becomes empty, the table displays the last remaining page. Previous and next buttons have accessible names and follow the reading direction.
+- **Dashboard.** Concurrent readers share a short-lived sample. Each reseller still receives a separately filtered presence view. Hidden tabs pause periodic reads of live metrics, user lists and node health. Upload and download sparklines use the same bit units.
+- **Backups.** Listing is read-only. The dashboard shows the recorded creation check. A download checks the files again and includes the database rehearsal record if present. Change the number of days and select **Save** or press Enter. Zero disables automatic cleanup. The native backup process owns retention and protects recovery points.
+- **Security.** Panel access tokens require expiry. One-time recovery claims are atomic. Sensitive API and subscription responses default to no-store. Audit events use server-generated request IDs and the same client address policy as access controls.
+
+## Scope and verification
+
+The login entry and module preloads in the local production build dropped from 1,068,889 to about 471,000 bytes before compression. English and Persian are bundled. The other eleven catalogs and feature pages load on demand. This comparison measures file size. Network conditions and device speed determine actual latency. The CI budget is 550,000 bytes raw and 185,000 gzip bytes.
+
+Fresh SQLite databases use SQLite-compatible generated primary keys. Existing databases are left intact. Inspect older SQLite schemas separately before upgrading. PostgreSQL keeps its original primary key types. The backup API keeps the fully checked default listing for existing clients. The panel requests `?summary=true` to avoid hashing large files on every visit.
+
+This branch is for review. The published installer remains pinned to v1.0.67. No release, live upgrade, automatic schema conversion or change to VPN nodes is included.

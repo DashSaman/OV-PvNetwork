@@ -28,6 +28,11 @@ class FreshDatabaseTests(unittest.TestCase):
                 info=connection.execute('PRAGMA table_info(active_sessions)').fetchall()
                 self.assertTrue(any(row[1]=='session_id' and row[5] for row in info))
                 self.assertEqual(connection.execute('SELECT COUNT(*) FROM users').fetchone()[0],0)
+                for table in ('reseller_credit_transactions', 'domain_activity', 'audit_logs',
+                              'principal_security', 'two_factor_recovery_codes', 'api_tokens', 'usage_history'):
+                    with self.subTest(table=table):
+                        columns = connection.execute(f'PRAGMA table_info({table})').fetchall()
+                        self.assertIn(('id', 'INTEGER', 1), [(c[1], c[2], c[5]) for c in columns])
 
     def test_schema_failure_leaves_original_empty_database_untouched(self):
         with tempfile.TemporaryDirectory() as folder:

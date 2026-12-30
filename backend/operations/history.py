@@ -1,10 +1,17 @@
 import time
+
+from sqlalchemy import func, insert, literal, select
+
 from backend.db.engine import SessionLocal
-from backend.db.models import User,UsageHistory
+from backend.db.models import UsageHistory, User
+
+
 def record_usage_history():
- db=SessionLocal()
- try:
-  now=int(time.time())
-  for u in db.query(User).all():db.add(UsageHistory(user_uuid=u.uuid,used=int(u.used or 0),total=u.total,sampled_at=now))
-  db.commit()
- finally:db.close()
+    """Take a consistent sample without loading all users into the worker."""
+    sample = select(
+        User.uuid, func.coalesce(User.used, 0), User.total, literal(int(time.time()))
+    ).where(User.uuid.is_not(None))
+    with SessionLocal.begin() as db:
+        db.execute(insert(UsageHistory.__table__).from_select(
+            ["user_uuid", "used", "total", "sampled_at"], sample
+        ))

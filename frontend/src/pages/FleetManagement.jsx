@@ -1,3 +1,5 @@
+import { startVisiblePolling } from '../utils/visiblePolling.mjs';
+import { nodeRequestError } from '../utils/nodeRequestError.mjs';
 import { t } from "../i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,19 +18,20 @@ export default function FleetManagement() {
   const [upgrading, setUpgrading] = useState(false);
   const [error, setError] = useState('');
   const mounted = useRef(true);
-  const load = useCallback(async (silent = false) => {
+  const load = useCallback(async (silent = false, signal) => {
     if (!silent) setLoading(true);
     try {
       const response = await apiClient.get('/fleet/', {
+        signal,
         timeout: 15000
       });
-      if (mounted.current) {
+      if (mounted.current && !signal?.aborted) {
         setNodes(response.data.data || []);
         setError('');
       }
     } catch (requestError) {
       if (mounted.current && !silent) {
-        setError(requestError.response?.data?.detail || requestError.response?.data?.msg || tr('loadFailed'));
+        setError(nodeRequestError(requestError, {}, tr('loadFailed')));
       }
     } finally {
       if (mounted.current && !silent) setLoading(false);
@@ -36,13 +39,15 @@ export default function FleetManagement() {
   }, [tr]);
   useEffect(() => {
     mounted.current = true;
-    load();
-    const timer = window.setInterval(() => {
-      load(true);
+    let initial = true;
+    const stop = startVisiblePolling(signal => {
+      const read = load(!initial, signal);
+      initial = false;
+      return read;
     }, 10000);
     return () => {
       mounted.current = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [load]);
   useEffect(() => {
@@ -76,7 +81,7 @@ export default function FleetManagement() {
       });
       await load(true);
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || requestError.response?.data?.msg || tr('loadFailed'));
+      setError(nodeRequestError(requestError, {}, tr('loadFailed')));
     }
   };
   const parsedFingerprints = useMemo(() => {
@@ -119,7 +124,7 @@ export default function FleetManagement() {
         stage: 'queued'
       });
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || requestError.response?.data?.msg || tr('loadFailed'));
+      setError(nodeRequestError(requestError, {}, tr('loadFailed')));
     } finally {
       setUpgrading(false);
     }
@@ -145,7 +150,7 @@ export default function FleetManagement() {
         error: null
       }));
     } catch (requestError) {
-      setError(requestError.response?.data?.detail || requestError.response?.data?.msg || tr('loadFailed'));
+      setError(nodeRequestError(requestError, {}, tr('loadFailed')));
     } finally {
       setUpgrading(false);
     }

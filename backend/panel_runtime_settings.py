@@ -182,7 +182,7 @@ def mint_change_status_token(change_id: str, ttl_seconds: int = 900) -> str:
 
 def verify_change_status_token(token: str, change_id: str) -> None:
     try:
-        payload = jwt.decode(token, config.JWT_SECRET_KEY, algorithms=["HS256"])
+        payload = jwt.decode(token, config.JWT_SECRET_KEY, algorithms=["HS256"], options={"require": ["exp"]})
     except InvalidTokenError as exc:
         raise ValueError("Invalid change status token") from exc
     if payload.get("typ") != "panel-settings-status":

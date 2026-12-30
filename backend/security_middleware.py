@@ -21,6 +21,10 @@ EXEMPT_PREFIXES = (
 )
 
 
+def invalidate_settings_cache():
+    _cache.update(at=0, v=None)
+
+
 def cfg():
     now = time.time()
     if _cache["v"] and now - _cache["at"] < 10:
@@ -29,7 +33,7 @@ def cfg():
     try:
         row = db.query(SecuritySettings).filter(SecuritySettings.id == 1).first()
         value = {
-            "rate": bool(row and row.rate_limit_enabled),
+            "rate": bool(row.rate_limit_enabled) if row else True,
             "limit": int(row.rate_limit_per_minute if row else 120),
             "allow": bool(row and row.ip_allowlist_enabled),
             "cidrs": json.loads(row.allowed_cidrs if row else "[]"),
@@ -100,7 +104,10 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         path = request.url.path
         sub_prefix = f"/{os.getenv('SUBSCRIPTION_PATH', 'sub').strip('/')}"
-        if path == sub_prefix or path.startswith(f"{sub_prefix}/"):
+        subscription = path == sub_prefix or path.startswith(f"{sub_prefix}/")
+        if subscription or path == "/api" or path.startswith("/api/"):
+            headers.setdefault("Cache-Control", "no-store")
+        if subscription:
             headers.setdefault("Content-Security-Policy", SUBSCRIPTION_INLINE_CSP)
         else:
             headers.setdefault("Content-Security-Policy", BASE_CSP)
@@ -189,7 +196,7 @@ class ApiScopeMiddleware(BaseHTTPMiddleware):
                 ApiToken.token_hash == hashlib.sha256(raw.encode()).hexdigest(),
                 ApiToken.revoked_at.is_(None),
             ).first()
-            if not row or (row.expires_at and row.expires_at <= int(_time.time())):
+            if not row or (row.expires_at is not None and row.expires_at <= int(_time.time())):
                 return JSONResponse({"detail": "Invalid API token"}, 401)
             scopes = set(json.loads(row.scopes))
             path = request.url.path

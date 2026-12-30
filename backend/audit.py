@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import time
 import uuid
 
@@ -10,6 +11,7 @@ from backend.auth.auth import ALGORITHM
 from backend.config import config
 from backend.db.engine import SessionLocal
 from backend.db.models import ApiToken, AuditLog
+from backend.security_middleware import client_ip
 
 
 def _resolve_actor(authorization: str) -> tuple[str, str]:
@@ -30,7 +32,7 @@ def _resolve_actor(authorization: str) -> tuple[str, str]:
                 )
                 .first()
             )
-            if token:
+            if token and (token.expires_at is None or token.expires_at > int(time.time())):
                 return str(token.created_by)[:128], "api_token"
             return "invalid-token", "api_token"
         finally:
@@ -41,6 +43,7 @@ def _resolve_actor(authorization: str) -> tuple[str, str]:
             raw,
             config.JWT_SECRET_KEY,
             algorithms=[ALGORITHM],
+            options={"require": ["exp"]},
         )
         actor = str(payload.get("sub") or "unknown")[:128]
         actor_type = str(payload.get("type") or "unknown")[:32]
@@ -52,8 +55,7 @@ def _resolve_actor(authorization: str) -> tuple[str, str]:
 class AuditMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         start = time.monotonic()
-        supplied_request_id = request.headers.get("x-request-id", "").strip()
-        request_id = (supplied_request_id or uuid.uuid4().hex)[:64]
+        request_id = uuid.uuid4().hex
         status = 500
 
         try:
@@ -69,12 +71,7 @@ class AuditMiddleware(BaseHTTPMiddleware):
                 authorization = request.headers.get("authorization", "")
                 actor, actor_type = _resolve_actor(authorization)
 
-                forwarded = request.headers.get("x-forwarded-for", "")
-                ip = (
-                    forwarded.split(",", 1)[0].strip()
-                    if forwarded
-                    else (request.client.host if request.client else None)
-                )
+                ip = client_ip(request)
 
                 db = SessionLocal()
                 try:
@@ -98,7 +95,8 @@ class AuditMiddleware(BaseHTTPMiddleware):
                         )
                     )
                     db.commit()
-                except Exception:
+                except Exception as exc:
                     db.rollback()
+                    logging.getLogger(__name__).error("Audit write failed (%s), request %s", type(exc).__name__, request_id)
                 finally:
                     db.close()

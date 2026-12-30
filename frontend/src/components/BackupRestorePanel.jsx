@@ -1,3 +1,4 @@
+import { nodeRequestError } from '../utils/nodeRequestError.mjs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FiAlertTriangle,
@@ -38,18 +39,17 @@ export default function BackupRestorePanel() {
   const [restoring, setRestoring] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
   const [confirmation, setConfirmation] = useState('');
-  const [retentionDays, setRetentionDays] = useState(10);
+  const [savedDays, setSavedDays] = useState(null);
+  const [draftDays, setDraftDays] = useState(null);
+  const [savingDays, setSavingDays] = useState(false);
+  const daysRevision = useRef(0);
+  const retentionDays = draftDays ?? savedDays ?? '';
   const [job, setJob] = useState(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const alive = useRef(true);
 
-  const errorText = (exception) => (
-    exception?.response?.data?.detail
-    || exception?.response?.data?.msg
-    || exception?.message
-    || t('backup.opFailed', 'عملیات انجام نشد. دوباره تلاش کنید.')
-  );
+  const errorText = exception => nodeRequestError(exception, {}, t('backup.opFailed'));
 
   const formatDate = (value) => {
     try {
@@ -70,24 +70,16 @@ export default function BackupRestorePanel() {
     };
   }, []);
 
-  // PVN-1020: admin-configurable backup retention (days).
-  useEffect(() => {
-    (async () => {
-      try {
-        const r = await apiClient.get('/security/', { timeout: 15000 });
-        const days = Number(r.data?.data?.backup_retention_days);
-        if (Number.isFinite(days)) setRetentionDays(days);
-      } catch { /* retention is optional */ }
-    })();
-  }, []);
-
   const loadBackups = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
     setError('');
     try {
-      const response = await apiClient.get('/backups/', { timeout: 30000 });
+      const revision = daysRevision.current;
+      const response = await apiClient.get('/backups/', { params: { summary: true }, timeout: 30000 });
       if (alive.current) {
         setBackups(response.data?.data?.backups || []);
+        const days = response.data?.data?.backup_retention_days;
+        if (revision === daysRevision.current && Number.isInteger(days)) setSavedDays(days);
       }
     } catch (exception) {
       if (alive.current) setError(errorText(exception));
@@ -101,22 +93,25 @@ export default function BackupRestorePanel() {
     loadBackups();
   }, [loadBackups]);
 
-  const saveRetention = async days => {
-    const value = Math.max(0, Math.min(3650, Math.round(Number(days)) || 0));
+  const saveRetention = async event => {
+    event.preventDefault();
+    const value = Number(retentionDays);
+    if (savingDays || savedDays === null || retentionDays === '' || !Number.isInteger(value)
+        || value === savedDays || value < 0 || value > 3650) return;
+    setSavingDays(true);
+    setError('');
+    setMessage('');
     try {
-      const r = await apiClient.get('/security/', { timeout: 15000 });
-      const current = r.data?.data || {};
-      await apiClient.put('/security/', {
-        rate_limit_enabled: Boolean(current.rate_limit_enabled),
-        rate_limit_per_minute: Number(current.rate_limit_per_minute) || 120,
-        ip_allowlist_enabled: Boolean(current.ip_allowlist_enabled),
-        allowed_cidrs: current.allowed_cidrs || [],
-        backup_retention_days: value,
-      }, { timeout: 15000 });
-      setRetentionDays(value);
-      setMessage(t('backupRetentionSaved', 'Retention saved.'));
-      await loadBackups(true);
-    } catch { setError(t('backupRetentionFailed', 'Could not save retention.')); }
+      await apiClient.put('/security/backup-retention', { backup_retention_days: value }, { timeout: 15000 });
+      daysRevision.current++;
+      setSavedDays(value);
+      setDraftDays(null);
+      setMessage(t('backupRetentionSaved'));
+    } catch {
+      setError(t('backupRetentionFailed'));
+    } finally {
+      setSavingDays(false);
+    }
   };
 
   const createBackup = async () => {
@@ -356,7 +351,7 @@ export default function BackupRestorePanel() {
         <div className="ov-backup-card">
           <h3>{t('backup.downloadTitle', 'دانلود بکاپ')}</h3>
           <p>{t('backup.downloadHelp', 'بکاپ جدید ابتدا ساخته و آزمایش می‌شود؛ سپس از جدول پایین قابل دانلود است.')}</p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
+          <form onSubmit={saveRetention} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
             <label htmlFor="retention-input" style={{ fontSize: 12 }}>{t('backupRetentionLabel', 'نگهداری بکاپ‌ها (روز):')}</label>
             <input
               id="retention-input"
@@ -366,12 +361,18 @@ export default function BackupRestorePanel() {
               dir="ltr"
               style={{ width: 80 }}
               value={retentionDays}
-              onChange={e => setRetentionDays(e.target.value)}
-              onBlur={e => saveRetention(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') saveRetention(e.currentTarget.value); }}
+              required
+              step="1"
+              aria-describedby="retention-help"
+              disabled={savedDays === null || savingDays}
+              onChange={event => setDraftDays(event.target.value)}
             />
-            <small style={{ fontSize: 11 }}>{t('backupRetentionHelp', '۰ = بدون حذف خودکار')}</small>
-          </div>
+            <button type="submit" className="ov-backup-button secondary"
+              disabled={savedDays === null || savingDays || retentionDays === '' || Number(retentionDays) === savedDays}>
+              {savingDays ? t('loading') : t('save')}
+            </button>
+            <small id="retention-help">{t('backupRetentionHelp')}</small>
+          </form>
 
           <div className="ov-backup-notice">
             <FiAlertTriangle size={18} />
@@ -421,8 +422,8 @@ export default function BackupRestorePanel() {
         </div>
       </div>
 
-      {message && <div className="ov-backup-message">{message}</div>}
-      {error && <div className="ov-backup-error">{error}</div>}
+      {message && <div className="ov-backup-message" role="status">{message}</div>}
+      {error && <div className="ov-backup-error" role="alert">{error}</div>}
 
       <div className="ov-backup-table-wrap">
         {loading ? (
@@ -449,6 +450,8 @@ export default function BackupRestorePanel() {
                   <td>
                     {backup.verified ? (
                       <span className="ov-backup-ok"><FiCheckCircle /> {t('backup.verified', 'تأییدشده')}</span>
+                    ) : backup.verification === 'recorded' ? (
+                      <span>{t('backupRecorded')}</span>
                     ) : (
                       <span className="ov-backup-error">{t('backup.invalid', 'نامعتبر')}</span>
                     )}
@@ -458,7 +461,7 @@ export default function BackupRestorePanel() {
                       <button
                         type="button"
                         className="ov-backup-button secondary"
-                        disabled={!backup.verified || downloading === backup.id || restoring}
+                        disabled={(!backup.verified && backup.verification !== 'recorded') || downloading === backup.id || restoring}
                         onClick={() => downloadBackup(backup)}
                       >
                         <FiDownloadCloud />

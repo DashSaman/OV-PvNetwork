@@ -1,4 +1,13 @@
 {
+  "otpOrRecovery": "驗證碼或復原碼（如已啟用）",
+  "loginLimited": "嘗試次數過多。請在一分鐘後再試。",
+  "loginUnavailable": "無法登入。請檢查網路連線後再試。",
+  "loginSecondFactor": "請輸入有效的六位數驗證碼或未使用的復原碼。",
+  "previousPage": "上一頁",
+  "nextPage": "下一頁",
+  "pageNumber": "第 {{page}} 頁，共 {{total}} 頁",
+  "backupRecorded": "建立時已驗證，下載時將再次驗證。",
+  "usersStale": "重新整理失敗。正在顯示上次的清單。",
   "accountOperationResults": "已完成 {{completed}} 項 · {{failed}} 項需要檢查",
   "activeAndInactive": "Active & Inactive",
   "activeUsers": "啟用使用者",

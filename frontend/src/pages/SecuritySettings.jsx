@@ -1,3 +1,5 @@
+import { normalizeAuthCode } from '../utils/authCode.mjs';
+import { nodeRequestError } from '../utils/nodeRequestError.mjs';
 import ModalOverlay from '../components/ModalOverlay';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -6,7 +8,7 @@ import apiClient from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 const scopes = ['users:read', 'users:write', 'nodes:read', 'nodes:write', 'settings:read', 'settings:write', 'audit:read'];
-const messageFrom = (error, fallback) => error.response?.data?.detail || error.response?.data?.msg || fallback;
+const messageFrom = (error, fallback) => nodeRequestError(error, {}, fallback);
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -235,7 +237,9 @@ export default function SecuritySettings() {
 
   const save = () => run('save', async () => {
     await apiClient.put('/security/', {
-      ...data,
+      rate_limit_enabled: data.rate_limit_enabled,
+      rate_limit_per_minute: data.rate_limit_per_minute,
+      ip_allowlist_enabled: data.ip_allowlist_enabled,
       allowed_cidrs: cidr.split(/[,\n]/).map(value => value.trim()).filter(Boolean),
     }, { timeout: 12000 });
     await load();
@@ -257,7 +261,7 @@ export default function SecuritySettings() {
 
   const disableTotp = () => run('totp-disable', async () => {
     await apiClient.delete('/security/totp', { data: { code }, timeout: 12000 });
-    setCode(''); await load();
+    setRecoveryCodes(null); setCode(''); await load();
   }, t('feature.saved'));
 
   const createToken = () => run('token-create', async () => {
@@ -290,8 +294,8 @@ export default function SecuritySettings() {
     <section className="monitor-form">
       <h3>{t('ui.85ea9bd8fe04')} {data.totp_enabled ? t('ui.a733b809d2f1') : t('ui.09af574c7f20')}</h3>
       {!data.totp_enabled && <button type="button" className="btn" disabled={Boolean(busy)} onClick={beginTotp}>{t('ui.f0eed8dce439')}</button>}
-      {setup && <><p className="ltr-number">{setup.secret}</p><input value={code} placeholder={t('ui.83e8f0bb6ae9')} onChange={event => setCode(event.target.value)}/><button type="button" className="btn" disabled={Boolean(busy) || code.length !== 6} onClick={confirmTotp}>{t('ui.a7b4c2d4a7f8')}</button></>}
-      {data.totp_enabled && <><input value={code} placeholder={t('ui.83e8f0bb6ae9')} onChange={event => setCode(event.target.value)}/><button type="button" className="btn danger" disabled={Boolean(busy) || code.length !== 6} onClick={disableTotp}>{t('ui.e409bf474a5d')} 2FA</button></>}
+      {setup && <><p className="ltr-number">{setup.secret}</p><input value={code} aria-label={t('ui.83e8f0bb6ae9')} placeholder={t('ui.83e8f0bb6ae9')} dir="ltr" inputMode="numeric" autoComplete="one-time-code" onChange={event => setCode(normalizeAuthCode(event.target.value))}/><button type="button" className="btn" disabled={Boolean(busy) || code.length !== 6} onClick={confirmTotp}>{t('ui.a7b4c2d4a7f8')}</button></>}
+      {data.totp_enabled && <><input value={code} aria-label={t('ui.83e8f0bb6ae9')} placeholder={t('ui.83e8f0bb6ae9')} dir="ltr" inputMode="numeric" autoComplete="one-time-code" onChange={event => setCode(normalizeAuthCode(event.target.value))}/><button type="button" className="btn danger" disabled={Boolean(busy) || code.length !== 6} onClick={disableTotp}>{t('ui.e409bf474a5d')} 2FA</button></>}
       {data.totp_enabled && Number.isInteger(data.recovery_codes_remaining) && (
         <p style={{ fontSize: 12 }}>{t('recoveryCodesRemaining', 'باقی‌مانده کدهای بازیابی:')} {data.recovery_codes_remaining}</p>
       )}
@@ -299,7 +303,7 @@ export default function SecuritySettings() {
         <div className="recovery-codes" style={{ border: '1px solid rgba(148,163,184,.3)', borderRadius: 10, padding: 12, marginTop: 8 }}>
           <p style={{ fontWeight: 700, color: '#ff9f1c' }}>{t('recoveryCodesTitle', 'کدهای بازیابی 2FA — فقط همین یک بار نمایش داده می‌شوند!')}</p>
           <p style={{ fontSize: 12 }}>{t('recoveryCodesHelp', 'اگر به برنامه احراز دوعاملی دسترسی نداشتی، یکی از این کدها را جای کد ۶ رقمی در صفحه ورود وارد کن. هر کد فقط یک بار قابل استفاده است.')}</p>
-          <textarea readOnly dir="ltr" rows="8" value={recoveryCodes.join('\n')} onClick={event => event.target.select()} />
+          <textarea readOnly aria-label={t('recoveryCodesTitle')} dir="ltr" rows="8" value={recoveryCodes.join('\n')} onClick={event => event.target.select()} />
           <button type="button" className="btn" style={{ marginTop: 8 }} onClick={() => { navigator.clipboard.writeText(recoveryCodes.join('\n')); }}>{t('recoveryCodesCopy', 'کپی همه کدها')}</button>
           <button type="button" className="btn btn-secondary" style={{ marginTop: 8 }} onClick={() => setRecoveryCodes(null)}>{t('close', 'بستن')}</button>
         </div>

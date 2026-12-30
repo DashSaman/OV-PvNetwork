@@ -47,6 +47,7 @@ class ChartUnitsAndDigestTests(unittest.TestCase):
         self.assertIn('Number(p.down || 0) * 8', chart)
         self.assertIn('Number(p.up || 0) * 8', chart)
         self.assertIn('Number(p.down || 0) * 8', spark)
+        self.assertIn('Number(p.up || 0) * 8', spark)
 
     def test_renewal_alerts_are_daily_digest(self):
         source = (ROOT / 'backend' / 'operations' / 'telegram_monitor.py').read_text(encoding='utf-8')

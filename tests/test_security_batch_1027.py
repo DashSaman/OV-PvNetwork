@@ -26,22 +26,20 @@ class RecoveryCodeTests(unittest.TestCase):
         self.assertIn('two_factor_recovery_codes', migration)
         self.assertIn('down_revision = "f8a9b0c1d2e3"', migration)
 
-    def test_confirm_generates_and_disables_clears(self):
-        source = (ROOT / 'backend' / 'routers' / 'security.py').read_text(encoding='utf-8')
-        self.assertIn("data={'recovery_codes':codes}", source)
-        self.assertIn("pwd_context.hash(raw)", source)
-        self.assertIn('recovery_codes_remaining', source)
-        # Disable must clear the codes.
-        disable_block = source[source.index("@router.delete('/totp'"):]
-        self.assertIn('RecoveryCode).filter_by', disable_block)
+    def test_bad_recovery_format_skips_password_hashes(self):
+        from unittest.mock import Mock, patch
+        from backend.auth import auth
+        with patch.object(auth.pwd_context, "verify") as verify:
+            self.assertFalse(auth._consume_recovery_code(Mock(), "owner", "main_admin", "short-code"))
+            verify.assert_not_called()
 
-    def test_login_accepts_recovery_code_once(self):
-        source = (ROOT / 'backend' / 'auth' / 'auth.py').read_text(encoding='utf-8')
-        self.assertIn('_consume_recovery_code', source)
-        self.assertIn('"-" in otp', source.replace("'", '"'))
-        consume = source[source.index('def _consume_recovery_code'):source.index('def _consume_recovery_code') + 700]
-        self.assertIn('used_at = int(time.time())', consume)
-        self.assertIn('db.commit()', consume)
+    def test_totp_requires_six_decimal_digits(self):
+        from pydantic import ValidationError
+        from backend.routers.security import TotpCode
+        self.assertEqual(TotpCode(code="012345").code, "012345")
+        for code in ("12345", "1234567", "123456\n", "abcdef"):
+            with self.subTest(code=code), self.assertRaises(ValidationError):
+                TotpCode(code=code)
 
     def test_recovery_hash_roundtrip(self):
         from backend.auth.hash import pwd_context

@@ -117,12 +117,24 @@ def merge_presence_snapshot(
     }
 
 
+def visible_user_ids(db, owner: str, identifiers: Iterable[str]) -> set[str]:
+    """Recheck current ownership only for IDs in this sample, never cache it."""
+    candidates = list(identifiers)
+    allowed = set()
+    for offset in range(0, len(candidates), 500):
+        rows = db.query(User.uuid).filter(
+            User.owner == owner, User.uuid.in_(candidates[offset:offset + 500])
+        )
+        allowed.update(str(uuid) for (uuid,) in rows if uuid)
+    return allowed
+
+
 def _db_snapshot() -> tuple[list[tuple[str, str]], dict[str, int], list[dict]]:
     cutoff = int(time.time()) - CENTRAL_SESSION_TTL_SECONDS
     with SessionLocal() as db:
         users = [
             (str(uuid), str(name))
-            for uuid, name in db.query(User.uuid, User.name).all()
+            for uuid, name in db.query(User.uuid, User.name).filter(User.uuid.is_not(None))
         ]
         central_counts = {
             str(uuid): int(count)
@@ -267,7 +279,7 @@ async def get_display_live_presence() -> dict:
         if isinstance(cached, dict) and now - cached_at < PRESENCE_SNAPSHOT_TTL_SECONDS:
             return copy.deepcopy(cached)
 
-        users, central_counts, node_specs = _db_snapshot()
+        users, central_counts, node_specs = await asyncio.to_thread(_db_snapshot)
         try:
             node_clients, failed_node_ids = await _collect_direct_clients(node_specs)
         except Exception as exc:
@@ -287,4 +299,4 @@ async def get_display_live_presence() -> dict:
         )
         _presence_cache["at"] = time.monotonic()
         _presence_cache["data"] = copy.deepcopy(result)
-        return copy.deepcopy(result)
+        return result

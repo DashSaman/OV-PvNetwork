@@ -74,8 +74,11 @@ class InlineUserQuickEditContractTests(unittest.TestCase):
         editor = (ROOT / "frontend/src/components/InlineUserQuickEdit.jsx").read_text(encoding="utf-8")
         users = (ROOT / "frontend/src/pages/UserManagement.jsx").read_text(encoding="utf-8")
         self.assertNotIn("}, [user]);", editor)
-        self.assertIn("return item;", users)
-        self.assertIn("currentOnlineCount", users)
+        self.assertIn("setUsers(previous => mergePresence(previous, counts))", users)
+        # Identity and copy-on-change are exercised with 10,000 rows in Node.
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn("tests/visible-polling.test.mjs", workflow)
+        self.assertIn("tests/inline-quick-edit-smoke.mjs", workflow)
 
 
 if __name__ == "__main__":

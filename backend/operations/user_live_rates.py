@@ -44,13 +44,11 @@ def _accumulate(target: dict, username: str, value) -> None:
         pass
 
 
-async def _sample_all() -> dict:
-    """Fetch per-CN cumulative bytes (total / rx / tx) from every enabled node."""
-    loop = asyncio.get_running_loop()
+def _node_clients():
     db = sessionLocal()
     try:
         nodes = db.query(Node).filter(Node.status.is_(True)).all()
-        specs = [
+        return [
             (
                 str(n.name),
                 NodeRequests(
@@ -64,6 +62,12 @@ async def _sample_all() -> dict:
         ]
     finally:
         db.close()
+
+
+async def _sample_all() -> dict:
+    """Fetch cumulative byte counters after closing the database session."""
+    loop = asyncio.get_running_loop()
+    specs = await asyncio.to_thread(_node_clients)
 
     async def one(node_name: str, client: NodeRequests):
         try:
@@ -113,12 +117,13 @@ async def _sample_all() -> dict:
     return {"total": combined, "rx": rx_all, "tx": tx_all}
 
 
-def _uuid_map() -> dict[str, str]:
-    db = sessionLocal()
-    try:
-        return {str(name): str(uuid) for uuid, name in db.query(User.uuid, User.name).all()}
-    finally:
-        db.close()
+def _uuid_map(names: list[str]) -> dict[str, str]:
+    mapping = {}
+    with sessionLocal() as db:
+        for index in range(0, len(names), 500):
+            rows = db.query(User.uuid, User.name).filter(User.name.in_(names[index:index + 500]))
+            mapping.update((str(name), str(uuid)) for uuid, name in rows if uuid)
+    return mapping
 
 
 def _reference_index(now: float) -> int | None:
@@ -140,8 +145,8 @@ async def get_user_live_rates() -> dict:
 
     ``{"rates_bps_by_uuid": {uuid: {"down": bps, "up": bps, "total": bps}}}``.
     """
-    now = time.monotonic()
     async with _lock:
+        now = time.monotonic()
         cached = _cache.get("data")
         if cached is not None and now - float(_cache.get("time") or 0.0) < _CACHE_TTL:
             return cached
@@ -175,8 +180,9 @@ async def get_user_live_rates() -> dict:
                 rates_rx = delta("rx")
                 rates_tx = delta("tx")
 
+        active = [name for name, value in rates_total.items() if value > 0]
         try:
-            mapping = await asyncio.get_running_loop().run_in_executor(None, _uuid_map)
+            mapping = await asyncio.to_thread(_uuid_map, active) if active else {}
         except Exception:
             mapping = {}
 

@@ -1,4 +1,13 @@
 {
+  "otpOrRecovery": "Doğrulama veya kurtarma kodu (etkinse)",
+  "loginLimited": "Çok fazla deneme. Bir dakika sonra tekrar deneyin.",
+  "loginUnavailable": "Oturum açılamıyor. Bağlantınızı kontrol edip yeniden deneyin.",
+  "loginSecondFactor": "Geçerli altı haneli bir kod veya kullanılmamış bir kurtarma kodu girin.",
+  "previousPage": "Önceki sayfa",
+  "nextPage": "Sonraki sayfa",
+  "pageNumber": "Sayfa {{page}} / {{total}}",
+  "backupRecorded": "Oluşturulurken doğrulandı. İndirilirken tekrar doğrulanacak.",
+  "usersStale": "Yenileme başarısız. Son liste gösteriliyor.",
   "accountOperationResults": "{{completed}} tamamlandı · {{failed}} işlem inceleme gerektiriyor",
   "activeAndInactive": "Active & Inactive",
   "activeUsers": "Aktif Kullanıcılar",

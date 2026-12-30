@@ -25,7 +25,7 @@ from backend.db.models import (
 )
 from backend.routers.anyconnect import provision_new_user_if_enabled
 from backend.operations.user_renewal import build_renewal_plan, unlimited_reset_expiry
-from backend.operations.live_presence import get_display_live_presence
+from backend.operations.live_presence import get_display_live_presence, visible_user_ids
 from backend.operations.user_live_rates import get_user_live_rates
 from backend.node.assignment import (
     change_user_status_on_assigned_nodes,
@@ -162,11 +162,11 @@ def _users_with_live_state(
     online_counts: dict[str, int] | None = None,
 ):
     """
-    Attach live VPN connection state using ONE grouped DB query.
-
-    No per-user query is performed, so this remains efficient
-    with hundreds or thousands of users.
+    Attach VPN presence, node assignments and credential availability in batches.
     """
+
+    if not users:
+        return []
 
     if online_counts is None:
         cutoff = int(time.time()) - _USER_ONLINE_TTL
@@ -192,39 +192,27 @@ def _users_with_live_state(
         }
 
     user_uuids = [str(item.uuid) for item in users if item.uuid]
-    assignment_rows = []
-    if user_uuids:
-        assignment_rows = (
-            db.query(UserNode.user_uuid, UserNode.node_id)
-            .filter(UserNode.user_uuid.in_(user_uuids))
-            .all()
-        )
     assignments: dict[str, list[int]] = {}
-    for user_uuid, node_id in assignment_rows:
-        assignments.setdefault(str(user_uuid), []).append(int(node_id))
+    credentials = {}
+    for offset in range(0, len(user_uuids), 500):
+        batch = user_uuids[offset:offset + 500]
+        rows = db.query(UserNode.user_uuid, UserNode.node_id).filter(UserNode.user_uuid.in_(batch))
+        for user_uuid, node_id in rows:
+            assignments.setdefault(str(user_uuid), []).append(int(node_id))
+        available = (AnyConnectCredential.password_ciphertext.is_not(None)
+                     & (AnyConnectCredential.password_ciphertext != ""))
+        rows = db.query(
+            AnyConnectCredential.user_uuid, AnyConnectCredential.enabled, available
+        ).filter(AnyConnectCredential.user_uuid.in_(batch))
+        for user_uuid, enabled, password_available in rows:
+            credentials[str(user_uuid)] = {
+                "enabled": bool(enabled), "password_available": bool(password_available),
+            }
     # Legacy users without explicit user_nodes rows retain historical all-node
     # access; expose their effective assignment instead of an empty list.
-    all_node_ids = [int(row[0]) for row in db.query(Node.id).order_by(Node.id).all()]
-
-    credential_rows = []
-    if user_uuids:
-        credential_rows = (
-            db.query(
-                AnyConnectCredential.user_uuid,
-                AnyConnectCredential.enabled,
-                AnyConnectCredential.password_ciphertext,
-            )
-            .filter(AnyConnectCredential.user_uuid.in_(user_uuids))
-            .all()
-        )
-
-    credentials = {
-        str(user_uuid): {
-            "enabled": bool(enabled),
-            "password_available": bool(password_ciphertext),
-        }
-        for user_uuid, enabled, password_ciphertext in credential_rows
-    }
+    all_node_ids = []
+    if any(str(item.uuid) not in assignments for item in users):
+        all_node_ids = [int(row[0]) for row in db.query(Node.id).order_by(Node.id).all()]
 
     output = []
 
@@ -253,7 +241,7 @@ def _users_with_live_state(
         item.node_ids = sorted(assignments.get(str(item.uuid), all_node_ids))
 
         output.append(
-            Users.from_orm(item)
+            Users.model_validate(item, from_attributes=True)
         )
 
     return output
@@ -307,10 +295,7 @@ async def get_user_presence(
         for uuid, count in (presence.get("counts_by_uuid") or {}).items()
     }
     if user["type"] == "admin":
-        allowed = {
-            str(uuid)
-            for (uuid,) in db.query(User.uuid).filter(User.owner == user["username"]).all()
-        }
+        allowed = visible_user_ids(db, user["username"], counts.keys() | rates.keys())
         counts = {uuid: count for uuid, count in counts.items() if uuid in allowed}
         rates = {uuid: rate for uuid, rate in rates.items() if uuid in allowed}
 

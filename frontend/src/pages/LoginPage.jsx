@@ -1,3 +1,4 @@
+import { normalizeAuthCode } from '../utils/authCode.mjs';
 import { useState } from 'react';
 import panelLogo from '../../sub_clients/private-network.webp';
 import { useAuth } from '../context/AuthContext';
@@ -7,6 +8,7 @@ const LoginPage = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const {
     login
@@ -17,12 +19,22 @@ const LoginPage = () => {
   } = useTranslation();
   const handleSubmit = async e => {
     e.preventDefault();
+    if (busy) return;
+    setBusy(true);
     setError('');
     try {
-      await login(username, password, otp);
+      await login(username, password, normalizeAuthCode(otp));
       navigate('/');
-    } catch {
-      setError(t('loginError'));
+    } catch (exception) {
+      const response = exception?.response;
+      if (response?.status === 429) setError(t('loginLimited'));
+      else if (response?.status !== 401) setError(t('loginUnavailable'));
+      else if (response.data?.detail === 'TOTP code required or invalid') {
+        setError(t('loginSecondFactor'));
+        document.getElementById('otp')?.focus();
+      } else setError(t('loginError'));
+    } finally {
+      setBusy(false);
     }
   };
   return <main id="login-container">
@@ -42,17 +54,18 @@ const LoginPage = () => {
         <form onSubmit={handleSubmit}>
           <div className="input-group">
             <label htmlFor="username">{t('username')}</label>
-            <input type="text" id="username" value={username} onChange={e => setUsername(e.target.value)} required />
+            <input type="text" id="username" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required />
           </div>
           <div className="input-group">
             <label htmlFor="password">{t('password')}</label>
-            <input type="password" id="password" value={password} onChange={e => setPassword(e.target.value)} required />
+            <input type="password" id="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required />
           </div>
           <div className="input-group">
-            <label htmlFor="otp">{t("ui.054600452d9c")}</label>
-            <input type="text" inputMode="numeric" id="otp" value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} autoComplete="one-time-code" />
+            <label htmlFor="otp">{t('otpOrRecovery')}</label>
+            <input type="password" dir="ltr" id="otp" value={otp} onChange={e => setOtp(e.target.value)}
+              autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} />
           </div>
-          <button type="submit" className="btn">{t('loginButton')}</button>
+          <button type="submit" disabled={busy} className="btn">{busy ? t('loading') : t('loginButton')}</button>
           {error && <p className="error-message" role="alert">{error}</p>}
         </form>
       </div>

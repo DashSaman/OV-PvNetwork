@@ -1,4 +1,13 @@
 {
+  "otpOrRecovery": "验证码或恢复码（如已启用）",
+  "loginLimited": "尝试次数过多。请在一分钟后重试。",
+  "loginUnavailable": "无法登录。请检查网络连接后重试。",
+  "loginSecondFactor": "请输入有效的六位验证码或未使用的恢复码。",
+  "previousPage": "上一页",
+  "nextPage": "下一页",
+  "pageNumber": "第 {{page}} 页，共 {{total}} 页",
+  "backupRecorded": "创建时已验证，下载时将再次验证。",
+  "usersStale": "刷新失败。正在显示上次的列表。",
   "accountOperationResults": "已完成 {{completed}} 项 · {{failed}} 项需要检查",
   "activeAndInactive": "Active & Inactive",
   "activeUsers": "活跃用户",
