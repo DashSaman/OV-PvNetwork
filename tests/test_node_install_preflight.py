@@ -111,6 +111,8 @@ class NodeInstallPreflightTests(unittest.TestCase):
                 uv, _, version = setup.install_toolchain(root, 'x86_64', install_os_packages=False, include_node=False)
                 self.assertEqual(uv, root/'tools/bootstrap/bin/uv')
                 self.assertEqual(uv.read_bytes(), payload)
+                if os.name == 'posix':
+                    self.assertEqual(uv.stat().st_mode & 0o777, 0o700)
                 self.assertEqual(list(uv.parent.iterdir()), [uv])
                 self.assertEqual(run.call_count, 1)
                 self.assertEqual(run.call_args.args[0], [uv, 'python', 'install', version])

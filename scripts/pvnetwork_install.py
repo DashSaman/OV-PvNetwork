@@ -185,7 +185,7 @@ def install_node_uv(wheel, version, bootstrap):
             with archive.open(entries[0]) as src, staged.open('xb') as dst:
                 shutil.copyfileobj(src, dst)
                 dst.flush()
-                os.fchmod(dst.fileno(), 0o755)
+                os.fchmod(dst.fileno(), 0o700)
                 os.fsync(dst.fileno())
             os.replace(staged, directory/'uv')
 
