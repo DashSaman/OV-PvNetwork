@@ -279,7 +279,7 @@ def runtime_files(environment):
             # The panel logger appends here while database snapshots run. It is
             # diagnostic output, not restorable identity/key state. Keep the
             # exclusion exact: unknown .log files still require stable bytes.
-            if relative.as_posix()=='app.log':continue
+            if re.fullmatch(r'app\.log(?:\.[123])?', relative.as_posix()):continue
             if database and (p==database or str(p) in {str(database)+'-wal',str(database)+'-shm',str(database)+'-journal'}):continue
             files['data/'+relative.as_posix()]=p
     key=Path(environment.get('PVNETWORK_ANYCONNECT_CREDENTIAL_KEY_FILE') or STATE/'anyconnect-credential-fernet.key')
@@ -306,7 +306,7 @@ def snapshot_runtime_files(destination, environment):
 def snapshot_source(destination):
     def filter_member(member):
         if any(p in {'.venv','node_modules','.git','__pycache__','backups'} for p in Path(member.name).parts):return None
-        if Path(member.name).parts==('data','app.log'):return None
+        if re.fullmatch(r'data/app\.log(?:\.[123])?', Path(member.name).as_posix()):return None
         return member
     with tarfile.open(destination,'w:gz',dereference=True) as tar:tar.add(APP.resolve(),arcname='.',filter=filter_member)
 

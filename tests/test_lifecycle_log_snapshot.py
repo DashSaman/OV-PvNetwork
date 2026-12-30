@@ -53,10 +53,14 @@ class LifecycleLogSnapshotTests(unittest.TestCase):
             return self.module.make_backup(self.environment)
 
     def test_active_app_log_does_not_block_real_snapshot_and_restore(self):
+        (self.data / 'app.log.1').write_text('rotated')
+        (self.data / 'app.log.custom').write_text('preserved')
         directory = self.backup_during(lambda: self.log.write_text('new diagnostic during database snapshot\n'))
         info = self.module.verify_backup_files(directory)
         self.assertTrue((directory / 'RESTORE_TEST_OK').exists())
         self.assertNotIn('data/app.log', info['runtime_fingerprint'])
+        self.assertNotIn('data/app.log.1', info['runtime_fingerprint'])
+        self.assertIn('data/app.log.custom', info['runtime_fingerprint'])
         self.assertIn('data/important.log', info['runtime_fingerprint'])
         self.assertIn('data/fleet_known_hosts', info['runtime_fingerprint'])
         self.assertIn('state/anyconnect-credential-fernet.key', info['runtime_fingerprint'])
