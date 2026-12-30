@@ -41,12 +41,15 @@ def database():
     directory = Path(os.getenv("PVNETWORK_STATE_DIR", "/var/lib/pvnetwork-panel")) / "browser-sessions"
     try:
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if directory.is_symlink() or directory.stat().st_mode & 0o077:
+        if (directory.is_symlink() or directory.stat().st_mode & 0o077
+                or directory.stat().st_uid != os.geteuid()):
             raise OSError("private session directory required")
         path = directory / "sessions.sqlite"
-        if path.is_symlink():
+        if path.is_symlink() or (path.exists() and not path.is_file()):
             raise OSError("unsafe session file")
         with closing(sqlite3.connect(path, timeout=2)) as db, db:
+            if path.stat().st_mode & 0o077:
+                path.chmod(0o600)
             db.row_factory = sqlite3.Row
             db.execute("""CREATE TABLE IF NOT EXISTS sessions (
                 digest TEXT PRIMARY KEY, ref TEXT UNIQUE, username TEXT, role TEXT, generation TEXT,

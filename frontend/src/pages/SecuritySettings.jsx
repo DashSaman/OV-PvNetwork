@@ -87,7 +87,11 @@ function PanelRuntimeCard() {
           sessionStorage.removeItem('pvnPanelSettingsChange');
           setApplying(false);
           setPanelMessage(t('panelSettings.complete'));
-          if (envelope.target_path && envelope.target_path !== envelope.previous_path) {
+          if (envelope.requires_login) {
+            localStorage.removeItem('pvnBrowserExpiry');
+            localStorage.removeItem('userRole');
+            window.location.replace(`/${encodeURIComponent(envelope.target_path)}/login`);
+          } else if (envelope.target_path && envelope.target_path !== envelope.previous_path) {
             window.location.assign(`/${envelope.target_path}/security`);
           } else {
             await loadPanel();
@@ -138,6 +142,7 @@ function PanelRuntimeCard() {
       stageReplacementToken(data.pending_access_token || null);
       const envelope = {
         change_id: data.change_id,
+        requires_login: Boolean(data.requires_login),
         status_token: data.status_token,
         target_path: data.target_path,
         previous_path: info?.panel_path || '',

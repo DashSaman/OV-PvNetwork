@@ -244,8 +244,9 @@ async def apply_panel_settings(
             "status_token": runtime.mint_change_status_token(change_id),
             "pending_access_token": (
                 mint_main_admin_token(target_username, target_generation)
-                if credentials_changed else None
+                if credentials_changed and not user.get('session_ref') else None
             ),
+            "requires_login": bool(credentials_changed and user.get('session_ref')),
             "target_path": target_path,
             "target_port": new_port or old_port,
         }
