@@ -61,7 +61,7 @@ async def bulk(q: Bulk, db: Session = Depends(get_db), u: dict = Depends(get_cur
     return ResponseModel(success=not result['failed'], msg='Bulk operation completed', data=result)
 
 
-async def _run_for_users(uuids, action, db):
+async def _run_for_users(uuids, action, db, progress=None):
     completed, failed = [], []
     for uuid in dict.fromkeys(uuids):
         try:
@@ -76,6 +76,8 @@ async def _run_for_users(uuids, action, db):
             failed.append({'uuid': uuid, 'error': 'Account operation failed; check node status and retry'})
         else:
             completed.append(uuid)
+        if progress:
+            progress(len(completed) + len(failed))
     return {'completed': completed, 'failed': failed}
 
 
@@ -150,8 +152,31 @@ async def transfer(q: Transfer, db: Session = Depends(get_db), u: dict = Depends
     uuids = q.user_uuids
     if uuids is None:
         uuids = [uuid for (uuid,) in db.query(UserNode.user_uuid).filter_by(node_id=source.id)]
-    result = await _run_for_users(uuids, lambda uuid: _move_account(uuid, source.id, target.id, db, u), db)
+    from backend.node import deploy
+    job = deploy.new_deploy_job("transfer")
+    job.state = "running"
+    total = max(1, len(set(uuids)))
+    def progress(done):
+        percent = min(99, int(done * 100 / total))
+        if not done or percent > job.progress:
+            deploy.update_job(job, percent, "transfer", "Transferring assignments")
+    progress(0)
+    try:
+        result = await _run_for_users(uuids, lambda uuid: _move_account(uuid, source.id, target.id, db, u), db, progress)
+    except BaseException:
+        deploy.fail_job(job, RuntimeError("Transfer interrupted. Review assignments before retrying."))
+        raise
+    job.state = "failed" if result["failed"] else "succeeded"
+    deploy.update_job(job, 100, "transfer", "Check user assignments" if result["failed"] else "Transfer complete")
     return ResponseModel(success=not result['failed'], msg='Transfer completed', data=result)
+
+@router.get("/jobs", response_model=ResponseModel)
+def jobs(u: dict = Depends(get_current_user)):
+    require_interactive_main_admin(u)
+    from backend.operations.job_status import recent_jobs
+    return ResponseModel(success=True, msg="Recent operations", data=recent_jobs())
+
+
 @router.get('/audit',response_model=ResponseModel)
 async def audit(limit:int=Query(200,ge=1,le=500),db:Session=Depends(get_db),u:dict=Depends(get_current_user)):
  main(u);rows=db.query(AuditLog).order_by(AuditLog.id.desc()).limit(limit).all();return ResponseModel(success=True,msg='Audit',data=[{'id':x.id,'actor':x.actor,'action':x.action,'resource':x.resource,'success':x.success,'status_code':x.status_code,'ip_address':x.ip_address,'duration_ms':x.duration_ms,'created_at':x.created_at} for x in rows])

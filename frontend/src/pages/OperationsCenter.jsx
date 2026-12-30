@@ -44,6 +44,8 @@ function UsageChart({
     </div>;
 }
 export default function OperationsCenter() {
+  const [jobs, setJobs] = useState([]);
+  const [jobFilter, setJobFilter] = useState('');
   const [report, setReport] = useState(null);
   const [dashboard, setDashboard] = useState(null);
   const [audit, setAudit] = useState([]);
@@ -87,6 +89,22 @@ export default function OperationsCenter() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer;
+    const poll = async () => {
+      if (!document.hidden) {
+        try {
+          const result = await apiClient.get('/operations/jobs', { signal: controller.signal });
+          const next = result.data?.data;
+          if (!controller.signal.aborted && Array.isArray(next)) setJobs(next);
+        } catch { /* Leave the last successful observation visible with its timestamp. */ }
+      }
+      if (!controller.signal.aborted) timer = window.setTimeout(poll, 15000);
+    };
+    poll();
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, []);
   const runAction = async request => {
     setBusy(true);
     setError('');
@@ -209,6 +227,19 @@ export default function OperationsCenter() {
           link.click();
           window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         }}>{t('health.export')}</button>
+      </section>}
+
+      {jobs.length > 0 && <section className="monitor-form">
+        <h3>{t('jobs.latest')}</h3>
+        <select value={jobFilter} aria-label={t('jobs.filter')} onChange={event => setJobFilter(event.target.value)}>
+          {['', 'queued', 'running', 'succeeded', 'failed'].map(state =>
+            <option key={state} value={state}>{t(`jobs.${state || 'all'}`)}</option>)}
+        </select>
+        <ul>{jobs.filter(job => !jobFilter || job.state === jobFilter).map((job, index) =>
+          <li key={index}><b>{t(`jobs.${job.kind}`)}</b> · {t(`jobs.${job.state}`)} · <bdi>{job.stage} {job.progress}%</bdi>
+            {' · '}<bdi>{new Date(job.updated_at * 1000).toLocaleString()}</bdi>
+            {job.state === 'failed' && <> · {t('jobs.inspect')}</>}
+          </li>)}</ul>
       </section>}
 
       <OpenVpnTunnelControls />

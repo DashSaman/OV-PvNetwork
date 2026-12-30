@@ -24,6 +24,14 @@ from tests.test_node_archive_api import AsgiClient
 
 class BulkLifecycleTests(unittest.TestCase):
     def setUp(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch as patch_jobs
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        jobs = patch_jobs("backend.node.deploy.JOB_DIR", Path(directory.name))
+        jobs.start()
+        self.addCleanup(jobs.stop)
         self.engine = create_engine('sqlite://', connect_args={'check_same_thread': False}, poolclass=StaticPool)
         Base.metadata.create_all(self.engine)
         self.session = sessionmaker(bind=self.engine, expire_on_commit=False)

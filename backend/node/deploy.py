@@ -90,8 +90,27 @@ class DeployJob:
     created_at: int = field(default_factory=lambda: int(time.time()))
     updated_at: int = field(default_factory=lambda: int(time.time()))
 
+    # Persist producer identity privately so a peer never mistakes an active job for an orphan.
+    worker_pid: int | None = None
+    worker_started: float | None = None
+
     def public(self) -> dict:
-        return asdict(self)
+        data = asdict(self)
+        data.pop("worker_pid")
+        data.pop("worker_started")
+        return data
+
+
+def _worker_alive(job):
+    import psutil
+    if not job.worker_pid or not job.worker_started:
+        return time.time() - job.updated_at <= DEPLOY_TIMEOUT
+    try:
+        return psutil.Process(job.worker_pid).create_time() == job.worker_started
+    except psutil.NoSuchProcess:
+        return False
+    except psutil.AccessDenied:
+        return True
 
 
 def _persist(job: DeployJob) -> None:
@@ -100,7 +119,7 @@ def _persist(job: DeployJob) -> None:
     tmp = JOB_DIR / f".{job.id}.tmp"
     target = JOB_DIR / f"{job.id}.json"
     with tmp.open('w',encoding='utf-8') as handle:
-        os.chmod(tmp,0o600);handle.write(json.dumps(job.public(),ensure_ascii=False));handle.flush();os.fsync(handle.fileno())
+        os.chmod(tmp,0o600);handle.write(json.dumps(asdict(job),ensure_ascii=False));handle.flush();os.fsync(handle.fileno())
     os.replace(tmp, target)
 
 
@@ -119,16 +138,18 @@ def get_deploy_job(job_id: str) -> dict | None:
     with _jobs_lock:
         live = _jobs.get(job_id)
         job = live or _load_job(job_id)
-        if job and not live and job.state in {"queued", "running"}:
+        if job and not live and job.state in {"queued", "running"} and not _worker_alive(job):
             job.state = "failed"
             job.error = "Deployment was interrupted; inspect the remote owned transaction before retry"
-            update_job(job, job.progress, "interrupted", job.error, "error")
+            job.stage = "interrupted"  # Status reads never overwrite the producer’s record.
         return job.public() if job else None
 
 
 def new_deploy_job(host: str) -> DeployJob:
     cleanup_jobs()
-    job = DeployJob(id=str(uuid.uuid4()), host=host)
+    import psutil
+    job = DeployJob(id=str(uuid.uuid4()), host=host, worker_pid=os.getpid(),
+                    worker_started=psutil.Process().create_time())
     with _jobs_lock:
         _jobs[job.id] = job
         _persist(job)
@@ -146,6 +167,8 @@ def update_job(job: DeployJob, progress: int, stage: str, message: str,
                          "level": level, "message": message[:1000]})
         job.logs = job.logs[-500:]
         _persist(job)
+        if job.state in {"succeeded", "failed"}:
+            _jobs.pop(job.id, None)
 
 
 def finish_job(job: DeployJob, result: dict) -> None:
@@ -179,7 +202,9 @@ def cleanup_jobs() -> None:
     try:
         for path in JOB_DIR.glob("*.json"):
             if path.stat().st_mtime < cutoff:
-                path.unlink(missing_ok=True)
+                job = _load_job(path.stem)
+                if job and (job.state in {"succeeded", "failed"} or not _worker_alive(job)):
+                    path.unlink(missing_ok=True)
     except OSError:
         pass
 

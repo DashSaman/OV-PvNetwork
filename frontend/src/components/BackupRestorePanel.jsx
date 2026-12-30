@@ -13,6 +13,7 @@ import apiClient from '../services/api';
 import { useTranslation } from 'react-i18next';
 
 
+const pendingRestore = 'pvnRestoreJob';
 const uploadLimit = 240 * 1024 * 1024;
 const delay = (milliseconds) => new Promise((resolve) => {
   window.setTimeout(resolve, milliseconds);
@@ -161,19 +162,21 @@ export default function BackupRestorePanel() {
     }
   };
 
-  const pollRestore = async (jobId) => {
+  const pollRestore = async (jobId, signal) => {
     let temporaryFailures = 0;
     for (let attempt = 0; attempt < 240; attempt += 1) {
       await delay(2000);
-      if (!alive.current) return;
+      if (!alive.current || signal?.aborted) return;
       try {
         const response = await apiClient.get(
           `/backups/restore/${jobId}`,
-          { timeout: 10000 },
+          { timeout: 10000, signal },
         );
+        if (!alive.current || signal?.aborted) return;
         temporaryFailures = 0;
         const next = response.data?.data;
         if (next) setJob(next);
+        if (['succeeded', 'failed'].includes(next?.state)) sessionStorage.removeItem(pendingRestore);
         if (next?.state === 'succeeded') {
           setMessage(t('backup.restoreOk', 'اطلاعات و تنظیمات پنل با موفقیت بازیابی شد.'));
           await loadBackups(true);
@@ -185,6 +188,11 @@ export default function BackupRestorePanel() {
           throw terminalError;
         }
       } catch (exception) {
+        if (signal?.aborted) return;
+        if ([403, 404].includes(exception?.response?.status)) {
+          sessionStorage.removeItem(pendingRestore);
+          throw exception;
+        }
         if (exception?.restoreTerminal) throw exception;
         temporaryFailures += 1;
         if (exception?.response?.status === 401) return;
@@ -193,6 +201,20 @@ export default function BackupRestorePanel() {
     }
     throw new Error(t('backup.restoreTimeout', 'زمان انتظار بازیابی تمام شد؛ وضعیت سرویس را بررسی کنید.'));
   };
+
+  useEffect(() => {
+    const saved = sessionStorage.getItem(pendingRestore);
+    if (!saved || !/^[a-f0-9]{24}$/.test(saved)) return undefined;
+    const controller = new AbortController();
+    setRestoring(true);
+    setJob({ state: 'running', progress: 0, message: t('jobs.resume') });
+    pollRestore(saved, controller.signal).catch(exception => {
+      if (!controller.signal.aborted) setError(errorText(exception));
+    }).finally(() => { if (!controller.signal.aborted) setRestoring(false); });
+    return () => controller.abort();
+    // Resume only on mount. The status reader never submits another restore.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const restoreBackup = async () => {
     if (!selectedFile) {
@@ -222,6 +244,7 @@ export default function BackupRestorePanel() {
       });
       const started = response.data?.data;
       if (!started?.job_id) throw new Error(t('backup.jobIdMissing', 'شناسه عملیات بازیابی دریافت نشد.'));
+      sessionStorage.setItem(pendingRestore, started.job_id);
       setJob(started);
       await pollRestore(started.job_id);
       if (alive.current) {
