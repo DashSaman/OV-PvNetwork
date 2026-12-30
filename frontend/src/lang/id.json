@@ -1,4 +1,7 @@
 {
+  "health.database": "Basis data",
+  "health.auditSize": "Log audit",
+  "health.historySize": "Riwayat pemakaian",
   "tunnelControls": {
     "title": "Terowongan OpenVPN",
     "about": "Pilihan berlaku untuk koneksi baru dan diatur ulang saat gerbang dimulai ulang.",

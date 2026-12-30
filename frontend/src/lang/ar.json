@@ -1,4 +1,7 @@
 {
+  "health.database": "قاعدة البيانات",
+  "health.auditSize": "سجل التدقيق",
+  "health.historySize": "سجل الاستخدام",
   "tunnelControls": {
     "title": "أنفاق OpenVPN",
     "about": "يطبق الاختيار على الاتصالات الجديدة ويعاد ضبطه عند إعادة تشغيل البوابة.",

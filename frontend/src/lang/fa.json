@@ -1,4 +1,7 @@
 {
+  "health.database": "پایگاه داده",
+  "health.auditSize": "گزارش رویدادها",
+  "health.historySize": "تاریخچهٔ مصرف",
   "jobs.latest": "عملیات اخیر",
   "jobs.filter": "فیلتر وضعیت عملیات",
   "jobs.all": "همهٔ وضعیت‌ها",

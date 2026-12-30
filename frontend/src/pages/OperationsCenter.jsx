@@ -206,6 +206,11 @@ export default function OperationsCenter() {
           {' · '}{t('backup.free')} <bdi>{gb(report.disk.free_bytes)}</bdi>
           {report.disk.level !== 'ok' && <strong> · {t('health.warning')}</strong>}
         </p>
+        {report.database_bytes?.total != null && <p data-testid="database-usage">
+          {t('health.database')} <bdi>{Math.ceil(report.database_bytes.total / 1048576)} MiB</bdi>
+          {report.database_bytes.audit != null && <> · {t('health.auditSize')} <bdi>{Math.ceil(report.database_bytes.audit / 1048576)} MiB</bdi></>}
+          {report.database_bytes.history != null && <> · {t('health.historySize')} <bdi>{Math.ceil(report.database_bytes.history / 1048576)} MiB</bdi></>}
+        </p>}
         <p>{t('health.history', { count: report.history_rows_per_day })}{' · '}
           {report.disk.bytes_per_day == null ? t('health.collecting') :
             t('health.growth', { value: gb(report.disk.bytes_per_day) })}

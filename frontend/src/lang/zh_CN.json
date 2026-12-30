@@ -1,4 +1,7 @@
 {
+  "health.database": "数据库",
+  "health.auditSize": "审计日志",
+  "health.historySize": "用量历史",
   "tunnelControls": {
     "title": "OpenVPN 隧道",
     "about": "选择仅适用于新连接，网关重启后将重置。",

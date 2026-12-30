@@ -1,4 +1,7 @@
 {
+  "health.database": "База даних",
+  "health.auditSize": "Журнал аудиту",
+  "health.historySize": "Історія використання",
   "tunnelControls": {
     "title": "Тунелі OpenVPN",
     "about": "Вибір діє для нових з’єднань і скидається після перезапуску шлюзу.",

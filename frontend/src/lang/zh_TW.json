@@ -1,4 +1,7 @@
 {
+  "health.database": "資料庫",
+  "health.auditSize": "稽核記錄",
+  "health.historySize": "用量歷程",
   "tunnelControls": {
     "title": "OpenVPN 通道",
     "about": "選擇只會套用到新連線，閘道重新啟動後會重設。",

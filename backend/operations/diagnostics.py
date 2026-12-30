@@ -8,6 +8,8 @@ import threading
 import time
 
 import psutil
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 _samples = {"api": deque(maxlen=2048), "node": deque(maxlen=2048)}
 _disk_samples = deque(maxlen=169)
@@ -32,7 +34,29 @@ def volume(db):
     url = db.get_bind().url
     if url.get_backend_name() == "sqlite" and url.database not in (None, "", ":memory:"):
         return Path(url.database).resolve().parent
-    return Path(os.getenv("PVNETWORK_STATE_DIR", "/var/lib/pvnetwork-panel")).resolve().anchor
+    directory = Path(os.getenv("PVNETWORK_STATE_DIR") or "/var/lib/pvnetwork-panel").resolve()
+    while not directory.is_dir() and directory != directory.parent:
+        directory = directory.parent
+    return directory
+
+
+def database_sizes(db):
+    """Only invoked on explicit diagnostics. No row scans or identifiers in the response."""
+    url = db.get_bind().url
+    try:
+        if url.get_backend_name() == "postgresql":
+            sizes = db.execute(text("""
+                SELECT pg_database_size(current_database()),
+                       pg_total_relation_size(to_regclass('audit_logs')),
+                       pg_total_relation_size(to_regclass('usage_history'))
+            """)).one()
+            return {key: int(value) for key, value in zip(("total", "audit", "history"), sizes)
+                    if value is not None}
+        if url.get_backend_name() == "sqlite" and url.database not in (None, "", ":memory:"):
+            return {"total": Path(url.database).stat().st_size}
+    except (OSError, SQLAlchemyError):
+        return {}
+    return {}
 
 
 def disk_report(path, now, samples):
@@ -59,6 +83,7 @@ def snapshot(db, accounts):
     report = {key: percentiles(rows) for key, rows in samples.items()}
     report["memory_bytes"] = psutil.Process().memory_info().rss
     report["disk"] = sample_volume(db)
+    report["database_bytes"] = database_sizes(db)
     report["history_rows_per_day"] = accounts * 48
     report["storage"] = "database" if db.get_bind().url.get_backend_name() == "sqlite" else "panel"
     return report

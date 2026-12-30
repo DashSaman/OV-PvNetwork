@@ -1,4 +1,7 @@
 {
+  "health.database": "Database",
+  "health.auditSize": "Audit log",
+  "health.historySize": "Usage history",
   "jobs.latest": "Recent operations",
   "jobs.filter": "Filter by status",
   "jobs.all": "All statuses",

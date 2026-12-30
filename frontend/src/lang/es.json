@@ -1,4 +1,7 @@
 {
+  "health.database": "Base de datos",
+  "health.auditSize": "Registro de auditoría",
+  "health.historySize": "Historial de uso",
   "tunnelControls": {
     "title": "Túneles OpenVPN",
     "about": "La selección se aplica a las conexiones nuevas y se restablece al reiniciar la puerta de enlace.",

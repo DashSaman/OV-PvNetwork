@@ -1,4 +1,7 @@
 {
+  "health.database": "Cơ sở dữ liệu",
+  "health.auditSize": "Nhật ký kiểm tra",
+  "health.historySize": "Lịch sử sử dụng",
   "tunnelControls": {
     "title": "Đường hầm OpenVPN",
     "about": "Lựa chọn áp dụng cho kết nối mới và được đặt lại khi cổng mạng khởi động lại.",

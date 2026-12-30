@@ -34,6 +34,7 @@ const panel = async (language, width, theme) => {
     if (path === '/api/operations/diagnostics') json = ok({
       disk: { used_percent: 92, free_bytes: 4096000000, bytes_per_day: 950000, level: 'critical', days_left: 43.1 },
       history_rows_per_day: 240000, memory_bytes: 160000000, storage: 'database', node: metrics, api: metrics,
+      database_bytes: { total: 128 * 1048576, audit: 95 * 1048576, history: 16 * 1048576 },
     });
     if (path === '/api/backups/') json = ok({ backups: [], backup_retention_days: 10, upload_free_bytes: 1048576 });
     if (path.startsWith('/api/backups/restore/')) { restores++; json = ok({ ...job, state: 'succeeded' }); }
@@ -64,6 +65,9 @@ const panel = async (language, width, theme) => {
   try {
     await navigate('/operations', '#health-heading');
     assert.equal((await page.locator('#health-heading').innerText()).trim(), labels['health.summary']);
+    const sizes = await page.getByTestId('database-usage').innerText();
+    assert.ok(sizes.includes(labels['health.auditSize']) && sizes.includes(labels['health.historySize']));
+    assert.match(sizes, /128 MiB.*95 MiB.*16 MiB/);
     await page.getByText('restoring_database', { exact: false }).first().waitFor();
     await page.getByRole('heading', { name: labels['jobs.latest'], exact: true }).waitFor();
     const filter = page.locator('select').filter({ has: page.locator('option[value="queued"]') });

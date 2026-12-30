@@ -1,4 +1,7 @@
 {
+  "health.database": "Veritabanı",
+  "health.auditSize": "Denetim günlüğü",
+  "health.historySize": "Kullanım geçmişi",
   "tunnelControls": {
     "title": "OpenVPN tünelleri",
     "about": "Seçim yeni bağlantılara uygulanır ve ağ geçidi yeniden başlatıldığında sıfırlanır.",
