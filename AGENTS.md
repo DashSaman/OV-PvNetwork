@@ -74,6 +74,8 @@ Before implementation, record the task and target release here **and commit/push
 
 #### Review queue following PVN-1056
 
+2026-12-30 · PVN-938. Rendered contrast exposed a nearly invisible username in the light subscription theme. The template and browser checks now cover Persian and English at phone, tablet and desktop widths. The synthetic page and QR checks passed locally. Physical screen readers remain open. PVN-809 repeated the complete install and two client connections on the revised agent. The usage endpoint matched both ledger entries on two reads with zero open sessions. The guest and client shared one physical host.
+
 2026-12-30 · PVN-809 follow-up. The Persian form submitted a fresh KVM installation using the reviewed API and a test administrator. All 664 existing packages retained their versions. The VM also exposed a pending OpenVPN handshake in the traffic ledger. The accounting change excludes the exact placeholder from usage and device heartbeats. Replaying a copy preserved both raw rows and the authenticated client's counters. Public VPS and independent-network acceptance remain open.
 
 2026-12-30 · PVN-809 now has [local VM evidence](docs/REVIEW-1056.md#local-acceptance-evidence). The deployment API installed a fresh node through pinned SSH and passwordless sudo on Ubuntu 24.04. A separate client namespace verified the generated profile, data, DNS and HTTPS over OpenVPN. External acceptance remains open.
