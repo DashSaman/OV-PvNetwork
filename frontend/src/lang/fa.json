@@ -1,4 +1,10 @@
 {
+  "session.title": "نشست‌های مرورگر",
+  "session.help": "ورودهای جدید با HTTPS در همین پنل نمایش داده می‌شوند. توکن‌های قدیمی و کلیدهای API جدا هستند.",
+  "session.load": "نمایش نشست‌های فعال",
+  "session.empty": "نشست مرورگری فعالی وجود ندارد",
+  "session.current": "این مرورگر",
+  "session.revoke": "خروج این دستگاه",
   "api.duration": "مدت اعتبار کلید",
   "api.days": "{{days}} روز",
   "api.indefinite": "بدون انقضا",

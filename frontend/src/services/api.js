@@ -25,6 +25,10 @@ const hasActivePanelSettingsChange = () => {
 
 apiClient.interceptors.request.use(
   (config) => {
+    if (window.location.protocol === 'https:') {
+      config.headers = config.headers || {};
+      config.headers['X-PVNetwork-Browser'] = '1';
+    }
     if (!config.skipAuth) {
       const token = localStorage.getItem('authToken');
       if (token) {
@@ -54,6 +58,7 @@ apiClient.interceptors.response.use(
       handlingUnauthorized = true;
       localStorage.removeItem('authToken');
       localStorage.removeItem('userRole');
+      localStorage.removeItem('pvnBrowserExpiry');
       window.location.reload();
     }
 

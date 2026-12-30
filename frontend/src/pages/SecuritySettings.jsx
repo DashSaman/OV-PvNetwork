@@ -192,6 +192,7 @@ export default function SecuritySettings() {
   const [setup, setSetup] = useState(null);
   const [recoveryCodes, setRecoveryCodes] = useState(null);
   const [name, setName] = useState('');
+  const [sessions, setSessions] = useState(null);
   const [validDays, setValidDays] = useState(30);
   const [selectedScopes, setSelectedScopes] = useState([]);
   const [token, setToken] = useState('');
@@ -265,6 +266,11 @@ export default function SecuritySettings() {
     setRecoveryCodes(null); setCode(''); await load();
   }, t('feature.saved'));
 
+  const listSessions = async () => {
+    const response = await apiClient.get('/security/sessions');
+    if (!Array.isArray(response.data?.data)) throw new Error(t('feature.loadFailed'));
+    setSessions(response.data.data);
+  };
   const createToken = () => run('token-create', async () => {
     const response = await apiClient.post('/security/tokens', {
       name, scopes: selectedScopes, expires_at: validDays ? Math.floor(Date.now() / 1000) + validDays * 86400 : null,
@@ -283,6 +289,22 @@ export default function SecuritySettings() {
     {message && <div className="success-message" role="status">{message}</div>}
 
     <PanelRuntimeCard />
+    <section className="monitor-form">
+      <h3>{t('session.title')}</h3>
+      <p>{t('session.help')}</p>
+      <button type="button" className="btn" disabled={Boolean(busy)}
+        onClick={() => run('sessions', listSessions, '')}>{t('session.load')}</button>
+      {sessions?.length === 0 && <p role="status">{t('session.empty')}</p>}
+      {sessions?.map(item => <p key={item.ref}>
+        <bdi>{item.device}</bdi> · {t('api.last')} <bdi>{new Date(item.last_used * 1000).toLocaleString()}</bdi>
+        {' · '}{t('api.until')} <bdi>{new Date(item.expires * 1000).toLocaleString()}</bdi>{' '}
+        {item.current ? t('session.current') : <button type="button" className="btn" disabled={Boolean(busy)}
+          onClick={() => run('session-revoke', async () => {
+            await apiClient.delete(`/security/sessions/${item.ref}`);
+            await listSessions();
+          }, t('feature.saved'))}>{t('session.revoke')}</button>}
+      </p>)}
+    </section>
 
     <section className="monitor-form">
       <label><input type="checkbox" checked={data.rate_limit_enabled} onChange={event => setData({...data, rate_limit_enabled: event.target.checked})}/>{t('ui.3ddc17b9f318')}</label>

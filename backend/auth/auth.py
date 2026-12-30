@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm, OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta, timezone
@@ -10,6 +10,7 @@ import jwt
 from jwt import InvalidTokenError as JWTError
 
 from backend.auth.hash import verify_password
+from backend.auth import browser_sessions
 from backend.db.engine import get_db
 from backend.config import config
 from backend.db import crud
@@ -78,8 +79,12 @@ def mint_main_admin_token(username: str, generation: str) -> str:
 
 @router.post("/login")
 def login(
-    form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)
+    form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db),
+    request: Request = None, response: Response = None,
 ):
+    browser = request is not None and request.headers.get(browser_sessions.HEADER) == "1"
+    if browser:
+        browser_sessions.check_origin(request)
     admin = authenticate_user(db, form_data.username, form_data.password)
     if not admin:
         raise HTTPException(
@@ -101,6 +106,8 @@ def login(
             else:
                 raise HTTPException(status_code=401, detail="TOTP code required or invalid")
 
+    if browser:
+        return browser_sessions.create(request, response, admin)
     access_token_expires = timedelta(seconds=config.JWT_ACCESS_TOKEN_EXPIRES)
     if admin["type"] == "main_admin":
         access_token = mint_main_admin_token(
@@ -114,17 +121,22 @@ def login(
     return {"access_token": access_token, "token_type": "bearer"}
 
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"/api/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"/api/login", auto_error=False)
 
 
-def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db), request: Request = None):
     credentials_exception = HTTPException(
         status_code=401,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        payload = jwt.decode(token, config.JWT_SECRET_KEY, algorithms=[ALGORITHM], options={"require": ["exp"]})
+        if token:
+            payload = jwt.decode(token, config.JWT_SECRET_KEY, algorithms=[ALGORITHM], options={"require": ["exp"]})
+        elif request is not None and "authorization" not in request.headers:
+            payload = browser_sessions.current(request)
+        else:
+            raise credentials_exception
 
         username: str = payload.get("sub")
         user_type: str = payload.get("type")
@@ -152,4 +164,17 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
             raise credentials_exception
     else:
         raise credentials_exception
-    return {"username": username, "type": user_type}
+    actor = {"username": username, "type": user_type}
+    if not token:
+        actor["session_ref"] = payload["session_ref"]
+        request.state.browser_actor = (username, user_type)
+    return actor
+
+
+@router.post("/logout")
+def logout(response: Response, request: Request, actor: dict = Depends(get_current_user)):
+    if not actor.get("session_ref"):
+        raise HTTPException(403, "Browser session required")
+    browser_sessions.revoke(actor, actor["session_ref"])
+    response.delete_cookie(browser_sessions.COOKIE, path="/", secure=True, httponly=True, samesite="strict")
+    return {"success": True}

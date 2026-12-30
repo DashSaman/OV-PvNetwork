@@ -69,7 +69,7 @@ class AuditMiddleware(BaseHTTPMiddleware):
                 and request.url.path.startswith("/api")
             ):
                 authorization = request.headers.get("authorization", "")
-                actor, actor_type = _resolve_actor(authorization)
+                actor, actor_type = getattr(request.state, "browser_actor", None) or _resolve_actor(authorization)
 
                 ip = client_ip(request)
 
