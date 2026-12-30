@@ -1304,7 +1304,7 @@ const ServerStats = () => {
         <div className="ov-hero-label">
           <FiActivity />{t("ui.4c6882a75164")}</div>
 
-        <div className="ov-hero-value">
+        <div className="ov-hero-value" dir={liveReady ? 'ltr' : 'auto'}>
           {liveReady ? formatRate(totals.live) : t("ui.f536b5eaf524")}
         </div>
 
@@ -1312,7 +1312,7 @@ const ServerStats = () => {
           <div className="ov-hero-rate download">
             <span>{t("ui.e2ff93e8b816")}</span>
 
-            <strong>
+            <strong dir="ltr">
               {liveReady ? formatRate(totals.download) : '—'}
             </strong>
           </div>
@@ -1320,7 +1320,7 @@ const ServerStats = () => {
           <div className="ov-hero-rate upload">
             <span>{t("ui.92dcf820e9f9")}</span>
 
-            <strong>
+            <strong dir="ltr">
               {liveReady ? formatRate(totals.upload) : '—'}
             </strong>
           </div>
