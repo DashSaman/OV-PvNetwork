@@ -23,4 +23,4 @@ Fresh SQLite databases use SQLite-compatible generated primary keys. Existing da
 
 Before an upgrade, save the running application, configuration and matching keys privately. Take a native database backup and restore it in isolation. Record the previous entry point. For an application rollback with compatible schema, switch back to that build and check health, sign-in and subscriptions. Restoring an old database over new usage can lose data.
 
-This branch is for review. The published installer remains pinned to v1.0.67. No release, live upgrade, automatic schema conversion or change to VPN nodes is included.
+The [owner-authorized panel deployment](DEPLOYMENT-v1.0.68.md) passed a separate database restore and live checks. The public installer remains pinned to v1.0.67. The deployment did not change database schemas or VPN nodes.
