@@ -119,7 +119,7 @@ def rehearsal_cluster():
                 execute(*control, "-m", "fast", "stop")
 
 
-def verify_postgres_copy(dump, expected):
+def verify_postgres_copy(dump, expected, *, rehearse_fields=False):
     with rehearsal_cluster() as (_, env):
         subprocess.run(["pg_restore", "--exit-on-error", "--no-owner", "--no-acl", "--no-tablespaces",
                         "--no-subscriptions", "--no-publications", "-d", env["PGDATABASE"], dump],
@@ -136,11 +136,28 @@ def verify_postgres_copy(dump, expected):
                                 env=env, check=True, timeout=1800, stdin=subprocess.DEVNULL, capture_output=True)
         if not expected or json.loads(result.stdout) != expected:
             raise ValueError("Restored database fingerprint mismatch")
+        if rehearse_fields:
+            # Do not import panel configuration, interpolate .env or pass keys in argv.
+            exercise = ("from scripts.pvnetwork_field_rotation import rehearse_postgres_fields; "
+                        "import json, sys; print(json.dumps(rehearse_postgres_fields(sys.argv[1])))")
+            run = subprocess.run([sys.executable, "-c", exercise, dump.with_name("env").absolute()],
+                                 cwd=Path(__file__).resolve().parents[1], env=env, timeout=1800,
+                                 stdin=subprocess.DEVNULL, capture_output=True)
+            if run.returncode:
+                raise ValueError("Protected field rehearsal failed")
+            after = subprocess.run([sys.executable, "-c", check], cwd=Path(__file__).resolve().parent,
+                                   env=env, check=True, timeout=1800, stdin=subprocess.DEVNULL, capture_output=True)
+            if json.loads(after.stdout) != expected:
+                raise ValueError("Protected field rollback mismatch")
+            return json.loads(run.stdout)
 
 
-def recover(sealed, output, signer, *, rehearse_postgres=False):
+def recover(sealed, output, signer, *, rehearse_postgres=False, rehearse_fields=False):
     # The recovery host has the recovery secret and only the signing public key.
     # Recovery never invokes a shell or the live database restore command.
+    if rehearse_fields and not rehearse_postgres:
+        raise ValueError("Field rehearsal requires a PostgreSQL restore")
+    counts = None
     if output.exists() or output.is_symlink():
         raise ValueError("Use a new private destination")
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
@@ -166,15 +183,19 @@ def recover(sealed, output, signer, *, rehearse_postgres=False):
         if info["database_backend"] == "sqlite":
             sqlite_restore(extracted / "database.dump", Path(tmp) / "test.db", info["fingerprint"])
         elif rehearse_postgres:
-            verify_postgres_copy(extracted / "database.dump", info["fingerprint"])
+            counts = verify_postgres_copy(extracted / "database.dump", info["fingerprint"],
+                                          rehearse_fields=rehearse_fields)
         elif info["database_backend"] != "postgresql":
             raise ValueError("Unknown backup format")
         output.mkdir(mode=0o700)
         for file in extracted.iterdir():
             publish(file, output / file.name)
         fsync_directory(output.parent)
-        return {"checksums": True, "sqlite_restore": info["database_backend"] == "sqlite",
-                "postgres_restore": rehearse_postgres}
+        report = {"checksums": True, "sqlite_restore": info["database_backend"] == "sqlite",
+                  "postgres_restore": rehearse_postgres}
+        if counts is not None:
+            report["field_rollback"] = counts
+        return report
 
 
 def inventory(root, artifact, arch):
@@ -262,7 +283,11 @@ def main():
     parser.add_argument("--arch", choices=("amd64", "arm64"))
     parser.add_argument("--rehearse-postgres", action="store_true",
                         help="Restore into a temporary local cluster and check every table before writing output")
+    parser.add_argument("--rehearse-fields", action="store_true",
+                        help="Also test field key replacement and rollback inside the temporary PostgreSQL cluster")
     args = parser.parse_args()
+    if args.rehearse_fields and not args.rehearse_postgres:
+        parser.error("--rehearse-fields requires --rehearse-postgres")
     if args.rehearse_postgres and args.action != "recover":
         parser.error("--rehearse-postgres is only valid for recover")
     source = args.input.resolve(strict=True)
@@ -270,7 +295,8 @@ def main():
     if args.action == "seal" and args.recipient:
         seal(source, target, args.signer, args.recipient)
     elif args.action == "recover":
-        print(json.dumps(recover(source, target, args.signer, rehearse_postgres=args.rehearse_postgres)))
+        print(json.dumps(recover(source, target, args.signer, rehearse_postgres=args.rehearse_postgres,
+                                 rehearse_fields=args.rehearse_fields)))
     elif args.action == "attest" and args.arch:
         attest(Path(__file__).resolve().parents[1], source, target, args.signer, args.arch)
     elif args.action == "verify":

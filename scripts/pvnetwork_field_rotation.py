@@ -80,6 +80,49 @@ def rotate(snapshot, old, destination=None, replacement=None):
     return {"staged": destination is not None, "verified_fields": counts}
 
 
+def rehearse_postgres_fields(environment_file):
+    """Rewrap and roll back inside the recovery tool's disposable cluster only."""
+    import psycopg
+    from psycopg import sql
+    from dotenv import dotenv_values
+    from backend.monitoring_crypto import field_cipher
+
+    fields = dotenv_values(environment_file, interpolate=False)
+    if not fields.get("JWT_SECRET_KEY") or ("PVNETWORK_FIELD_KEY" in fields and not fields["PVNETWORK_FIELD_KEY"]):
+        raise ValueError("Missing or invalid field configuration")
+    old = field_cipher(fields["JWT_SECRET_KEY"], fields.get("PVNETWORK_FIELD_KEY"))
+    replacement = Fernet(Fernet.generate_key())
+    cipher = MultiFernet([replacement, old])
+    counts = {}
+    with psycopg.connect() as db:
+        if db.execute("SELECT inet_server_addr() IS NULL AND current_database() = 'pvn_recovery' "
+                      "AND current_user = 'pvn_rehearsal'").fetchone() != (True,):
+            raise ValueError("Expected the disposable recovery database")
+        db.execute("SET LOCAL statement_timeout = '30s'")
+        db.execute("SET LOCAL search_path = pg_catalog, public")
+        if db.execute("SELECT 1 FROM pg_trigger WHERE NOT tgisinternal LIMIT 1").fetchone():
+            raise ValueError("Review custom triggers first")
+        for table, field in FIELDS:
+            relation, column = sql.Identifier("public", table), sql.Identifier(field)
+            # The physical row locator is valid within this isolated transaction,
+            # including tables whose primary key consists of several columns.
+            read = sql.SQL("SELECT ctid, {} FROM {} WHERE {} IS NOT NULL").format(column, relation, column)
+            write = sql.SQL("UPDATE {} SET {} = %s WHERE ctid = %s RETURNING {}").format(relation, column, column)
+            counts[table] = 0
+            with db.cursor(name="protected_rows") as rows:
+                rows.itersize = 128
+                rows.execute(read)
+                for locator, value in rows:
+                    original = value.encode("ascii")
+                    wrapped = cipher.rotate(original).decode("ascii")
+                    result = db.execute(write, (wrapped, locator)).fetchone()
+                    if not result or replacement.decrypt(result[0].encode("ascii")) != old.decrypt(original):
+                        raise ValueError("Field verification failed")
+                    counts[table] += 1
+        db.rollback()
+    return counts
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path)

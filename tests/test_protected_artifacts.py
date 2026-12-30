@@ -45,7 +45,11 @@ class ArtifactTests(unittest.TestCase):
     @unittest.skipUnless(all(shutil.which(x) for x in ("initdb", "pg_ctl", "psql", "pg_restore", "pg_dump"))
                          and getattr(os, "geteuid", lambda: 0)() != 0, "isolated, unprivileged PostgreSQL tools")
     def test_signed_postgres_restore_checks_rows_before_publishing(self):
+        from cryptography.fernet import Fernet
         from sqlalchemy import create_engine, text
+        from scripts.pvnetwork_field_rotation import FIELDS
+        key = Fernet.generate_key()
+        token = Fernet(key).encrypt(b"synthetic-only").decode()
         source, target = self.root / "backup", self.root / "recovered"
         source.mkdir(mode=0o700)
         with artifacts.rehearsal_cluster() as (url, environment):
@@ -56,13 +60,17 @@ class ArtifactTests(unittest.TestCase):
                     self.assertFalse(conn.scalar(text("SELECT rolsuper FROM pg_roles WHERE rolname=current_user")))
                     conn.execute(text("CREATE TABLE fixture AS SELECT i, repeat('x', 240) AS payload "
                                       "FROM generate_series(1,10000) AS i"))
+                    for table, field in FIELDS:
+                        conn.execute(text(f'CREATE TABLE "{table}" (id INT PRIMARY KEY, "{field}" TEXT)'))
+                        conn.execute(text(f'INSERT INTO "{table}" VALUES (1, :token), (2, NULL)'), {"token": token})
                 expected = postgres_fingerprint(url)
                 subprocess.run(["pg_dump", "--no-owner", "--no-acl", "-Fc", "-f", source / "database.dump"],
                                env=environment, check=True, capture_output=True, timeout=30)
             finally:
                 engine.dispose()
         self.assertEqual(expected["fixture"]["count"], 10000)
-        for name in ("source.tar.gz", "runtime.tar.gz", "env"):
+        (source / "env").write_text("JWT_SECRET_KEY=fixture\nPVNETWORK_FIELD_KEY=" + key.decode() + "\n")
+        for name in ("source.tar.gz", "runtime.tar.gz"):
             (source / name).write_bytes(b"synthetic recovery data")
         metadata = {"checksums": {p.name: sha256(p) for p in source.iterdir()},
                     "database_backend": "postgresql", "format": "pvnetwork-native-backup-v2", "fingerprint": expected}
@@ -77,13 +85,25 @@ class ArtifactTests(unittest.TestCase):
             with patch.dict(os.environ, GNUPGHOME=str(self.receiver), PGHOST="invalid.example.invalid",
                             PGDATABASE="must_not_be_used", PGSERVICE="must_not_be_used", PGHOSTADDR="192.0.2.1"):
                 if valid:
-                    result = artifacts.recover(bundle, target, self.signer, rehearse_postgres=True)
+                    result = artifacts.recover(bundle, target, self.signer, rehearse_postgres=True, rehearse_fields=True)
                     self.assertTrue(result["postgres_restore"])
+                    self.assertEqual(result["field_rollback"], {table: 1 for table, _ in FIELDS})
                     self.assertEqual(sha256(target / "database.dump"), metadata["checksums"]["database.dump"])
                 else:
                     with self.assertRaisesRegex(ValueError, "fingerprint"):
                         artifacts.recover(bundle, target, self.signer, rehearse_postgres=True)
                     self.assertFalse(target.exists())
+        (source / "env").write_text("JWT_SECRET_KEY=wrong-key\n")
+        metadata["checksums"]["env"] = sha256(source / "env")
+        (source / "metadata.json").write_text(json.dumps(metadata))
+        invalid = self.root / "wrong-key.gpg"
+        with patch.dict(os.environ, GNUPGHOME=str(self.sender)):
+            artifacts.seal(source, invalid, self.signer, self.recipient)
+        refused = self.root / "refused"
+        with patch.dict(os.environ, GNUPGHOME=str(self.receiver)):
+            with self.assertRaisesRegex(ValueError, "field"):
+                artifacts.recover(invalid, refused, self.signer, rehearse_postgres=True, rehearse_fields=True)
+            self.assertFalse(refused.exists())
 
     def release(self, *, change_lock=False):
         project = Path(__file__).resolve().parents[1]

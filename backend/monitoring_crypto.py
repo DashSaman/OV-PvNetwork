@@ -3,7 +3,6 @@ import base64
 import hashlib
 
 from cryptography.fernet import Fernet, InvalidToken
-from backend.config import config
 
 
 def field_cipher(signing_secret, field_key=None):
@@ -16,6 +15,9 @@ def field_cipher(signing_secret, field_key=None):
 
 
 def _f():
+    # Offline rehearsals use field_cipher without loading the local panel's .env.
+    from backend.config import config
+
     key = config.PVNETWORK_FIELD_KEY
     return field_cipher(config.JWT_SECRET_KEY, key.get_secret_value() if key is not None else None)
 
