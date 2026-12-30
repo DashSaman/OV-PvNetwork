@@ -82,6 +82,36 @@ class NativeBackupMaintenanceTests(unittest.TestCase):
         record=json.loads((self.state/'native-backup-maintenance.json').read_text())
         self.assertEqual(record['warnings'],['retention:OSError'])
 
+    def test_restore_requires_compatible_field_secrets_before_maintenance(self):
+        import secrets
+        from cryptography.fernet import Fernet
+        env = self.sqlite_environment(0)
+        selected = self.m.make_backup(env)
+        field = Fernet.generate_key().decode()
+        active = {**env, "PVNETWORK_FIELD_KEY": field, "JWT_SECRET_KEY": secrets.token_hex(32)}
+        with mock.patch.object(self.m, "configured_environment", return_value=active), \
+             mock.patch.object(self.m, "_pause_writers") as pause, \
+             mock.patch.object(self.m, "sqlite_restore") as restore, \
+             mock.patch.object(self.m, "_proxy_content") as proxy:
+            with self.assertRaisesRegex(ValueError, "field key") as caught:
+                self.m.restore_database(selected)
+            self.assertNotIn(field, str(caught.exception))
+            pause.assert_not_called()
+            restore.assert_not_called()
+            proxy.assert_not_called()
+        check = self.m.check_restore_field_key
+        check(active, {**active, "JWT_SECRET_KEY": secrets.token_hex(32)})
+        check(env, env)
+        for current, saved in (
+            (env, active),
+            (active, dict(active, PVNETWORK_FIELD_KEY=Fernet.generate_key().decode())),
+            ({"JWT_SECRET_KEY": secrets.token_hex(32)}, {"JWT_SECRET_KEY": secrets.token_hex(32)}),
+            ({"PVNETWORK_FIELD_KEY": ""}, {"PVNETWORK_FIELD_KEY": ""}),
+            ({"PVNETWORK_FIELD_KEY": "bad"}, {"PVNETWORK_FIELD_KEY": "bad"}),
+        ):
+            with self.assertRaisesRegex(ValueError, "field key"):
+                check(current, saved)
+
     def test_restore_of_expired_checkpoint_survives_its_safety_backup(self):
         env=self.sqlite_environment(0);env['PORT']='8001'
         with sqlite3.connect(self.app/'panel.db') as db:

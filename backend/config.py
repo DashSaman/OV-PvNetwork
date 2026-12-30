@@ -1,5 +1,6 @@
 import os
 from pydantic_settings import BaseSettings
+from pydantic import SecretStr
 from typing import Optional
 from fastapi import Request
 
@@ -18,6 +19,7 @@ class Setting(BaseSettings):
     SSL_KEYFILE: Optional[str] = None
     SSL_CERTFILE: Optional[str] = None
     JWT_SECRET_KEY: str
+    PVNETWORK_FIELD_KEY: Optional[SecretStr] = None
     MIRZA_API_KEY: Optional[str] = None
     PVNETWORK_ANYCONNECT_PUBLIC_SERVER: Optional[str] = None
     DATABASE_URL: Optional[str] = None

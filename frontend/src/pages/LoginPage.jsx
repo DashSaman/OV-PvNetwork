@@ -1,5 +1,5 @@
 import { normalizeAuthCode } from '../utils/authCode.mjs';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import panelLogo from '../../sub_clients/private-network.webp';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -10,6 +10,11 @@ const LoginPage = () => {
   const [otp, setOtp] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const otpInput = useRef(null);
+  const otpInvalid = error === 'loginSecondFactor';
+  useEffect(() => {
+    if (otpInvalid && !busy) otpInput.current?.focus();
+  }, [otpInvalid, busy]);
   const {
     login
   } = useAuth();
@@ -27,12 +32,11 @@ const LoginPage = () => {
       navigate('/');
     } catch (exception) {
       const response = exception?.response;
-      if (response?.status === 429) setError(t('loginLimited'));
-      else if (response?.status !== 401) setError(t('loginUnavailable'));
+      if (response?.status === 429) setError('loginLimited');
+      else if (response?.status !== 401) setError('loginUnavailable');
       else if (response.data?.detail === 'TOTP code required or invalid') {
-        setError(t('loginSecondFactor'));
-        document.getElementById('otp')?.focus();
-      } else setError(t('loginError'));
+        setError('loginSecondFactor');
+      } else setError('loginError');
     } finally {
       setBusy(false);
     }
@@ -62,11 +66,16 @@ const LoginPage = () => {
           </div>
           <div className="input-group">
             <label htmlFor="otp">{t('otpOrRecovery')}</label>
-            <input type="password" dir="ltr" id="otp" value={otp} onChange={e => setOtp(e.target.value)}
+            <input type="password" dir="ltr" id="otp" ref={otpInput} value={otp}
+              aria-invalid={otpInvalid || undefined} aria-describedby={otpInvalid ? 'login-error' : undefined}
+              onChange={e => {
+                setOtp(e.target.value);
+                if (otpInvalid) setError('');
+              }}
               autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} />
           </div>
           <button type="submit" disabled={busy} className="btn">{busy ? t('loading') : t('loginButton')}</button>
-          {error && <p className="error-message" role="alert">{error}</p>}
+          {error && <p className="error-message" role="alert" id="login-error">{t(error)}</p>}
         </form>
       </div>
     </main>;

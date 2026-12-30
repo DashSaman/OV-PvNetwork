@@ -2,12 +2,13 @@ from calendar import monthrange
 from datetime import date, datetime, timedelta
 from functools import wraps
 import inspect
+from typing import Annotated, Literal
 import time
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import case, func
 
 from backend.operations.daily_checks import enforce_user_limits, reset_shared_user_usage
 from backend.schema.output import ResponseModel, Users
@@ -248,9 +249,56 @@ def _users_with_live_state(
 
 
 
+UserSort = Literal["newest", "oldest", "online_first", "name_asc", "name_desc", "traffic_desc",
+                   "remaining_desc", "expiry_soon", "expiry_late"]
+
+
+def _user_page(db, actor, counts, page, page_size, search, sort):
+    scoped = db.query(User)
+    if actor["type"] == "admin":
+        scoped = scoped.filter(User.owner == actor["username"])
+    total, active = scoped.with_entities(
+        func.count(User.id), func.count(case((User.is_active.is_(True), 1)))
+    ).one()
+    query = scoped
+    if search:
+        query = query.filter(func.lower(User.name).contains(search.lower(), autoescape=True))
+    matches = query.count() if search else total
+    page = min(page, max(1, (matches + page_size - 1) // page_size))
+    used = func.coalesce(User.used, 0)
+    remaining = User.total - used
+    orders = {
+        "newest": (), "oldest": (User.id.asc(),),
+        "name_asc": (func.lower(User.name).asc(),), "name_desc": (func.lower(User.name).desc(),),
+        "traffic_desc": (used.desc(),), "expiry_soon": (User.expiry_date.asc(),),
+        "expiry_late": (User.expiry_date.desc(),),
+        "remaining_desc": (case((func.coalesce(User.total, 0) == 0, 1), else_=0).desc(),
+                           case((remaining > 0, remaining), else_=0).desc()),
+    }
+    groups = {}
+    if sort == "online_first":
+        for uuid, sessions in counts.items():
+            if int(sessions) > 0:
+                groups.setdefault(int(sessions), []).append(str(uuid))
+    groups_order = [(User.uuid.in_(ids), value) for value, ids in groups.items()]
+    if sort == "online_first" and groups_order:
+        order = (case(*groups_order, else_=0).desc(),)
+    else:
+        order = orders.get(sort, ())
+    rows = query.order_by(*order, User.id.desc()).offset((page - 1) * page_size).limit(page_size).all()
+    visible_counts = {str(row.uuid): counts.get(str(row.uuid), 0) for row in rows}
+    return {"items": _users_with_live_state(db, rows, visible_counts), "page": page,
+            "page_size": page_size, "matches": matches,
+            "stats": {"total": total, "active": active, "inactive": total - active}}
+
+
 @router.get("/", response_model=ResponseModel)
 async def get_all_users(
-    db: Session = Depends(get_db), user: dict = Depends(get_current_user)
+    db: Session = Depends(get_db), user: dict = Depends(get_current_user),
+    page: Annotated[int | None, Query(ge=1, le=10000000)] = None,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 10,
+    search: Annotated[str, Query(max_length=128)] = "",
+    sort: UserSort = "newest",
 ):
     if user["type"] not in {"main_admin", "admin"}:
         return ResponseModel(success=False, msg="Unauthorized access")
@@ -260,6 +308,10 @@ async def get_all_users(
     # unchanged even when an older node is missing session hooks.
     presence = await get_display_live_presence()
     online_counts = presence.get("counts_by_uuid", {})
+
+    if page is not None:
+        return ResponseModel(success=True, msg="Users retrieved successfully",
+                             data=_user_page(db, user, online_counts, page, page_size, search, sort))
 
     if user["type"] == "main_admin":
         all_users = crud.get_all_users(db)

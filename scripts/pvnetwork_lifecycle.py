@@ -2,6 +2,7 @@
 """Verified native snapshots and serial staged lifecycle operations."""
 import argparse
 import base64
+from contextlib import closing
 import datetime
 import hashlib
 import json
@@ -95,10 +96,44 @@ def canonical(value):
     return json.dumps(value,sort_keys=True,separators=(',',':'),default=encode)
 
 
+def row_fingerprint(rows, *, buffer_bytes=1024**2):
+    """Preserve the exact sorted-JSON format, including duplicate and empty rows."""
+    digest = hashlib.sha256()
+    buffered, size, count = [], 0, 0
+    spill = None
+    try:
+        for row in rows:
+            value = canonical(tuple(row)).encode()
+            if spill is None:
+                size += len(value) + 48
+                if size > buffer_bytes:
+                    # SQLite's unnamed temporary database is private and deleted on close.
+                    spill = sqlite3.connect('')
+                    spill.execute('PRAGMA cache_size=-2048')
+                    spill.execute('PRAGMA journal_mode=OFF')
+                    spill.execute('CREATE TABLE entries (v BLOB, n INTEGER, PRIMARY KEY(v,n)) WITHOUT ROWID')
+                    spill.executemany('INSERT INTO entries VALUES (?,?)', ((v,i) for i,v in enumerate(buffered)))
+                    buffered.clear()
+            if spill is None:
+                buffered.append(value)
+            else:
+                spill.execute('INSERT INTO entries VALUES (?,?)', (value, count))
+            count += 1
+        ordered = (r[0] for r in spill.execute('SELECT v FROM entries ORDER BY v,n')) if spill is not None else sorted(buffered)
+        for i, value in enumerate(ordered):
+            if i:
+                digest.update(b'\n')
+            digest.update(value)
+        return {'count': count, 'rows_sha256': digest.hexdigest()}
+    finally:
+        if spill is not None:
+            spill.close()
+
+
 def sqlite_fingerprint(path):
     path=Path(path).resolve()
     uri='file:'+urllib.parse.quote(str(path),safe='/')+'?mode=ro'
-    with sqlite3.connect(uri,uri=True) as db:
+    with closing(sqlite3.connect(uri,uri=True)) as db:
         if db.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise ValueError('SQLite integrity failed')
         if db.execute('PRAGMA foreign_key_check').fetchone():raise ValueError('SQLite foreign-key integrity failed')
         tables={}
@@ -107,8 +142,7 @@ def sqlite_fingerprint(path):
             quoted='"'+name.replace('"','""')+'"'
             # Catalog identifiers are fully quoted/escaped; values are not SQL.
             cursor=db.execute('SELECT * FROM '+quoted)  # nosec B608
-            rows=sorted(canonical(row) for row in cursor.fetchall())
-            tables[name]={'columns':[x[0] for x in cursor.description], 'count':len(rows),'rows_sha256':hashlib.sha256('\n'.join(rows).encode()).hexdigest()}
+            tables[name]={'columns':[x[0] for x in cursor.description], **row_fingerprint(cursor)}
         return tables
 
 
@@ -245,7 +279,7 @@ def runtime_files(environment):
             # The panel logger appends here while database snapshots run. It is
             # diagnostic output, not restorable identity/key state. Keep the
             # exclusion exact: unknown .log files still require stable bytes.
-            if relative.as_posix()=='app.log':continue
+            if re.fullmatch(r'app\.log(?:\.[123])?', relative.as_posix()):continue
             if database and (p==database or str(p) in {str(database)+'-wal',str(database)+'-shm',str(database)+'-journal'}):continue
             files['data/'+relative.as_posix()]=p
     key=Path(environment.get('PVNETWORK_ANYCONNECT_CREDENTIAL_KEY_FILE') or STATE/'anyconnect-credential-fernet.key')
@@ -272,7 +306,7 @@ def snapshot_runtime_files(destination, environment):
 def snapshot_source(destination):
     def filter_member(member):
         if any(p in {'.venv','node_modules','.git','__pycache__','backups'} for p in Path(member.name).parts):return None
-        if Path(member.name).parts==('data','app.log'):return None
+        if re.fullmatch(r'data/app\.log(?:\.[123])?', Path(member.name).as_posix()):return None
         return member
     with tarfile.open(destination,'w:gz',dereference=True) as tar:tar.add(APP.resolve(),arcname='.',filter=filter_member)
 
@@ -361,9 +395,9 @@ def postgres_fingerprint(url):
             for name in sorted(inspect(connection).get_table_names()):
                 q='"'+name.replace('"','""')+'"'
                 # SQLAlchemy-inspected catalog identifiers are quoted/escaped.
-                rows=connection.execute(text('SELECT * FROM '+q))  # nosec B608
-                columns=list(rows.keys());values=sorted(canonical(tuple(row)) for row in rows)
-                result[name]={'columns':columns,'count':len(values),'rows_sha256':hashlib.sha256('\n'.join(values).encode()).hexdigest()}
+                query=text('SELECT * FROM '+q).execution_options(yield_per=256)  # nosec B608
+                with connection.execute(query) as rows:
+                    result[name]={'columns':list(rows.keys()), **row_fingerprint(rows)}
     finally:engine.dispose()
     return result
 
@@ -733,6 +767,16 @@ def schema_compatible_with_previous(previous_head, current_head):
     return previous_head==current_head or (previous_head,current_head)==('h0a1b2c3d4e5','i1b2c3d4e5f6')
 
 
+def check_sqlite_ids(stage, snapshot):
+    checker = Path(stage) / "scripts/pvnetwork_sqlite_ids.py"
+    if not checker.is_file():
+        raise ValueError("Candidate lacks the SQLite ID preflight")
+    try:
+        run([Path(stage) / ".venv/bin/python", checker, snapshot])
+    except (RuntimeError, subprocess.CalledProcessError) as exc:
+        raise ValueError("SQLite ID check failed. Review the offline backup with pvnetwork_sqlite_ids.py before upgrading.") from exc
+
+
 def migration_plan(stage, environment):
     stage=Path(stage)
     old=_db_head(environment);new=_schema_head(stage,environment)
@@ -848,6 +892,7 @@ def update(archive, checksum, target_version, *, allow_adoption=False):
         clone_cleanup=None
         if dburl.get_backend_name()=='sqlite':
             clone=stage/'data/canary.db';info=verify_backup_files(backup)
+            check_sqlite_ids(stage,backup/'database.dump')
             sqlite_restore(backup/'database.dump',clone,info['fingerprint']);clone_env['DATABASE_URL']='sqlite:///'+str(clone)
         else:
             target,drop,pg_env=postgres_clone(dburl,backup/'database.dump',prefix='pvnetwork_canary_',journal=transaction,record=record)
@@ -872,6 +917,8 @@ def update(archive, checksum, target_version, *, allow_adoption=False):
         # Persist BEFORE DDL. Interruption recovery retains this backwards
         # compatible table and every current customer row rather than restoring
         # an older dump. Replay is idempotent for an already-committed revision.
+        if dburl.get_backend_name()=='sqlite':
+            check_sqlite_ids(stage,final_backup/'database.dump')
         checkpoint('migrating')
         migrate_additive(stage,environment,plan)
         checkpoint('migrated')
@@ -1042,6 +1089,25 @@ def recover_data_transaction(record):
     return {'state':'rolled_back','operation':record['kind'],'data_recovery':'verified'}
 
 
+def check_restore_field_key(current, saved):
+    """Restore retains this host's secrets. Never strand encrypted columns."""
+    name = 'PVNETWORK_FIELD_KEY'
+    if name in current or name in saved:
+        left, right = current.get(name), saved.get(name)
+        if left and right and secrets.compare_digest(left.encode(), right.encode()):
+            try:
+                from cryptography.fernet import Fernet
+                Fernet(left.encode('ascii'))
+                if left not in (current.get('JWT_SECRET_KEY'), saved.get('JWT_SECRET_KEY')):
+                    return
+            except (ValueError, TypeError):
+                pass
+    elif secrets.compare_digest((current.get('JWT_SECRET_KEY') or '').encode(),
+                                (saved.get('JWT_SECRET_KEY') or '').encode()):
+        return
+    raise ValueError('Backup field key differs or is invalid. Rehearse recovery with matching keys offline.')
+
+
 def restore_database(directory):
     from sqlalchemy.engine import make_url
     directory=Path(directory).resolve()
@@ -1053,6 +1119,7 @@ def restore_database(directory):
     # admin/session credentials, database connection and integration secrets.
     from dotenv import dotenv_values
     backed_env=dict(dotenv_values(directory/'env'))
+    check_restore_field_key(environment, backed_env)
     mutable={'DEBUG','DOC','JWT_ACCESS_TOKEN_EXPIRES','LOGIN_RATE_LIMIT_PER_MINUTE','SUBSCRIPTION_URL_PREFIX','SUBSCRIPTION_PATH','CORS_ORIGINS','PVNETWORK_ANYCONNECT_PUBLIC_SERVER'}
     restored_environment=dict(environment)
     for name in mutable:

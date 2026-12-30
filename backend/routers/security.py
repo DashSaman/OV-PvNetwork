@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from backend.auth.auth import get_current_user
+from backend.auth import browser_sessions
 from backend.auth.authorization import require_interactive_main_admin
 from backend.db.engine import get_db
 from backend.db.models import ApiToken, PrincipalSecurity, RecoveryCode, SecuritySettings
@@ -189,6 +190,21 @@ async def disable(q: TotpCode, db: Session = Depends(get_db), u: dict = Depends(
     _change_totp(db, u, q.code, enabled=False)
     db.commit()
     return ResponseModel(success=True, msg="TOTP disabled", data=None)
+
+
+@router.get('/sessions', response_model=ResponseModel)
+def sessions(u: dict = Depends(get_current_user)):
+    main(u)
+    return ResponseModel(success=True, msg="Browser sessions", data=browser_sessions.listing(u))
+
+
+@router.delete('/sessions/{ref}', response_model=ResponseModel)
+def revoke_session(ref: str, u: dict = Depends(get_current_user)):
+    main(u)
+    if u.get("session_ref") == ref:
+        raise HTTPException(409, "Use logout for the current browser")
+    browser_sessions.revoke(u, ref)
+    return ResponseModel(success=True, msg="Session revoked")
 
 
 @router.post('/tokens', response_model=ResponseModel)

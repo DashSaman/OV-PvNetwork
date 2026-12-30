@@ -37,7 +37,9 @@ def parse_status(text,*,require_complete=False):
             else:
                 value={'name':parts[1],'remote':parts[2],'since':int(parts[8]),'rx':int(parts[5]),'tx':int(parts[6])}
                 if len(parts)>10 and parts[10].isdigit():value['client_id']=int(parts[10])
-            if valid_sample(value):values.append(value)
+            # Until OpenVPN has a common name, this is a pending handshake,
+            # not a user session. Keep it out of both heartbeats and billing.
+            if value['name'] != 'UNDEF' and valid_sample(value):values.append(value)
         except (KeyError,IndexError,ValueError):continue
     return values
 
@@ -60,6 +62,7 @@ class UsageLedger:
         with self.connection() as db:
             for value in samples:
                 if not valid_sample(value):raise ValueError('invalid accounting sample')
+                if value['name']=='UNDEF':continue
                 identity=hashlib.sha256(json.dumps([value['name'],value['remote'],value['since']]).encode()).hexdigest()
                 db.execute('INSERT INTO sessions VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET rx=max(rx,excluded.rx),tx=max(tx,excluded.tx)',(identity,value['name'],value['rx'],value['tx']))
 
@@ -79,6 +82,7 @@ class UsageLedger:
     def totals(self):
         users={};rx={};tx={}
         with self.connection() as db:
-            for name,received,sent in db.execute('SELECT name,SUM(rx),SUM(tx) FROM sessions GROUP BY name'):
+            # Leave historical placeholder rows intact for audit and rollback.
+            for name,received,sent in db.execute('SELECT name,SUM(rx),SUM(tx) FROM sessions WHERE name<>? GROUP BY name',('UNDEF',)):
                 users[name]=received+sent;rx[name]=received;tx[name]=sent
         return {'users':users,'users_rx':rx,'users_tx':tx}

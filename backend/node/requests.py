@@ -1,4 +1,6 @@
 import requests
+import time
+from backend.operations.diagnostics import observe
 import hashlib
 from pathlib import Path
 
@@ -19,7 +21,14 @@ class _Transport:
             kwargs['allow_redirects'] = False
             if self.ca:
                 kwargs['verify'] = self.ca
-            return getattr(requests, method)(*args, **kwargs)
+            start = time.monotonic()
+            status = 500
+            try:
+                response = getattr(requests, method)(*args, **kwargs)
+                status = response.status_code
+                return response
+            finally:
+                observe("node", start, status if isinstance(status, int) else 500)
         return call
 
 

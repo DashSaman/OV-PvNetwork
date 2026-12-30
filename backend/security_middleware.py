@@ -2,7 +2,11 @@ import ipaddress
 import json
 import os
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
+import asyncio
+import sqlite3
+
+from backend.operations.worker_state import MAX_CLIENTS, shared_limited
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
@@ -11,8 +15,8 @@ from backend.config import config
 from backend.db.engine import SessionLocal
 from backend.db.models import SecuritySettings
 
-_hits = defaultdict(deque)
-_login_hits = defaultdict(deque)
+_hits = OrderedDict()
+_login_hits = OrderedDict()
 _cache = {"at": 0, "v": None}
 LOGIN_RATE_LIMIT_PER_MINUTE = max(3, int(config.LOGIN_RATE_LIMIT_PER_MINUTE))
 EXEMPT_PREFIXES = (
@@ -60,19 +64,33 @@ def client_ip(request) -> str:
 
 
 def _limited(bucket_map, key: str, limit: int, now: float) -> bool:
-    bucket = bucket_map[key]
+    # Ordered by last accepted hit. Refuse new clients at saturation without
+    # evicting any active login window or rebuilding the full key list.
+    while bucket_map:
+        oldest = next(iter(bucket_map.values()))
+        if oldest and oldest[-1] >= now - 60:
+            break
+        bucket_map.popitem(last=False)
+    if key not in bucket_map and len(bucket_map) >= MAX_CLIENTS:
+        return True
+    bucket = bucket_map.setdefault(key, deque())
     while bucket and bucket[0] < now - 60:
         bucket.popleft()
     if len(bucket) >= limit:
         return True
     bucket.append(now)
-    # Bound memory from expired one-shot source addresses.
-    if len(bucket_map) > 8192:
-        for old_key in list(bucket_map)[:1024]:
-            q = bucket_map.get(old_key)
-            if q is not None and (not q or q[-1] < now - 60):
-                bucket_map.pop(old_key, None)
+    bucket_map.move_to_end(key)
     return False
+
+
+async def limited(bucket_map, key, limit, now):
+    if os.getenv("PVNETWORK_SHARED_LIMITS") != "1":
+        return _limited(bucket_map, key, limit, now)
+    try:
+        area = "login" if bucket_map is _login_hits else "api"
+        return await asyncio.to_thread(shared_limited, area, key, limit, now)
+    except (OSError, sqlite3.Error):
+        return True
 
 
 BASE_CSP = (
@@ -82,15 +100,8 @@ BASE_CSP = (
     "frame-ancestors 'none'; form-action 'self'"
 )
 
-# PVN-1009: the public subscription page (/sub) is a single Jinja template whose
-# runtime has always been inline scripts; the strict CSP shipped in v1.0.8
-# silently disabled them (language/theme switching, renewal countdown, copy
-# buttons). Until the template migrates to a nonce/external-file architecture
-# (registered as the follow-up task), this page gets 'unsafe-inline' for
-# scripts only. Jinja autoescaping keeps reflected values inert.
-SUBSCRIPTION_INLINE_CSP = BASE_CSP.replace(
-    "script-src 'self'", "script-src 'self' 'unsafe-inline'"
-)
+def subscription_csp(nonce):
+    return BASE_CSP.replace("script-src 'self'", f"script-src 'nonce-{nonce}'; script-src-attr 'none'")
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
@@ -107,10 +118,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         subscription = path == sub_prefix or path.startswith(f"{sub_prefix}/")
         if subscription or path == "/api" or path.startswith("/api/"):
             headers.setdefault("Cache-Control", "no-store")
-        if subscription:
-            headers.setdefault("Content-Security-Policy", SUBSCRIPTION_INLINE_CSP)
-        else:
-            headers.setdefault("Content-Security-Policy", BASE_CSP)
+        headers.setdefault("Content-Security-Policy", BASE_CSP)
         return response
 
 
@@ -123,7 +131,7 @@ class SecurityMiddleware(BaseHTTPMiddleware):
 
         ip = client_ip(request)
         now = time.time()
-        if request.url.path == "/api/login" and _limited(
+        if request.url.path == "/api/login" and await limited(
             _login_hits, ip, LOGIN_RATE_LIMIT_PER_MINUTE, now
         ):
             return JSONResponse(
@@ -144,7 +152,7 @@ class SecurityMiddleware(BaseHTTPMiddleware):
             if not allowed:
                 return JSONResponse({"detail": "IP is not allowed"}, 403)
 
-        if conf["rate"] and _limited(_hits, ip, conf["limit"], now):
+        if conf["rate"] and await limited(_hits, ip, conf["limit"], now):
             return JSONResponse(
                 {"detail": "Rate limit exceeded"},
                 429,

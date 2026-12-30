@@ -41,6 +41,29 @@ class NodePythonBootstrapTests(unittest.TestCase):
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertEqual(result.stdout.strip(),'verified')
 
+    @unittest.skipUnless(os.name=='posix','POSIX sudo environment fixture')
+    def test_sudo_preserves_only_the_ssh_peer_and_stdin_after_environment_reset(self):
+        from backend.node.native_deploy import bootstrap_command
+        code = ('import os,sys; assert not os.getenv("SSH_CONNECTION") and not os.getenv("SSH_CLIENT"); '
+                'assert sys.stdin.read()=="fixture"; print(os.environ.get("PVNETWORK_SSH_PEER",""))')
+        config = dict(mode='fresh', api_port=9443, ovpn_port=1194, protocol='udp')
+        command = bootstrap_command('operator', code, config)
+        with tempfile.TemporaryDirectory() as folder:
+            sudo = Path(folder)/'sudo'
+            sudo.write_text('#!/bin/sh\nset -eu\n[ "$1" = -n ]\nshift\nexec env -i PATH="$PATH" "$@"\n')
+            sudo.chmod(0o755)
+            for connection, client, expected in (
+                ('192.0.2.1 45000 192.0.2.2 22', '192.0.2.3 45000 22', '192.0.2.1'),
+                ('', '192.0.2.3 45000 22', '192.0.2.3'),
+                ('', '', ''),
+            ):
+                with self.subTest(peer=expected):
+                    result = subprocess.run(['sh','-c',command], input='fixture', text=True, timeout=10,
+                                            capture_output=True, env={'PATH':folder+':'+os.environ['PATH'],
+                                            'SSH_CONNECTION':connection, 'SSH_CLIENT':client})
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.strip(), expected)
+
     def missing_python_fixture(self, plan, *, port_busy=False):
         from backend.node.native_deploy import PYTHON_BOOTSTRAP
         with tempfile.TemporaryDirectory() as folder:

@@ -33,6 +33,24 @@ def resolve(catalog, key):
 
 
 class I18nCatalogParityTests(unittest.TestCase):
+    def test_operator_messages_are_localized_with_all_placeholders(self):
+        english = json.loads((SRC / 'lang/en.json').read_text(encoding='utf-8'))
+        messages = {key: value for key, value in english.items()
+                    if key.startswith(('jobs.', 'health.', 'session.', 'api.', 'backup.'))}
+        messages.update({f'tunnelControls.{key}': value for key, value in english['tunnelControls'].items()})
+        self.assertGreaterEqual(len(messages), 73)
+        variables = re.compile(r'\{\{\s*(\w+)\s*\}\}')
+        for lang in LANGS[1:]:
+            catalog = json.loads((SRC / 'lang' / f'{lang}.json').read_text(encoding='utf-8'))
+            for key, original in messages.items():
+                value = resolve(catalog, key)
+                self.assertIsInstance(value, str, f'{lang}: {key}')
+                self.assertTrue(value.strip(), f'{lang}: {key}')
+                self.assertEqual(sorted(variables.findall(original)), sorted(variables.findall(value)),
+                                 f'{lang}: {key}')
+                if len(original.split()) >= 5:
+                    self.assertNotEqual(value, original, f'{lang}: {key} still uses the English sentence')
+
     def test_every_used_key_resolves_in_every_language(self):
         used = collect_used_keys()
         self.assertGreater(len(used), 400, 'translation usage scan unexpectedly small')

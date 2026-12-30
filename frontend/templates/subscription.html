@@ -9,11 +9,12 @@
 :root{
   --bg:#070707;--bg2:#0d0b08;--card:#11110f;--card2:#181610;--line:rgba(255,193,61,.16);
   --gold:#ffc33d;--gold2:#ff8a00;--gold3:#fff0ad;--text:#fff9ea;--muted:#a99f8b;
-  --green:#24dc8b;--red:#ff596d;--orange:#ff9f1c;--blue:#65a8ff;--shadow:0 24px 80px rgba(0,0,0,.48);
+  --green:#24dc8b;--red:#ff8997;--orange:#ff9f1c;--blue:#65a8ff;--shadow:0 24px 80px rgba(0,0,0,.48);
 }
 html[data-theme="light"]{
   --bg:#f8f4ea;--bg2:#fffaf0;--card:#ffffff;--card2:#fff7e7;--line:rgba(129,82,0,.14);
-  --gold:#b66d00;--gold2:#e58a00;--gold3:#6f4300;--text:#21170b;--muted:#756b5d;
+  --gold:#7b4900;--gold2:#e58a00;--gold3:#6f4300;--text:#21170b;--muted:#625747;
+  --green:#08603e;--red:#a01a38;--orange:#834000;
   --shadow:0 24px 80px rgba(83,52,0,.14);
 }
 *{box-sizing:border-box}
@@ -97,7 +98,7 @@ body:before{
   transition:.2s transform,.2s border-color,.2s box-shadow
 }
 a.node:hover{transform:translateY(-2px);border-color:rgba(255,193,61,.45);box-shadow:0 12px 30px rgba(0,0,0,.24)}
-.node.offline{opacity:.66;filter:saturate(.65)}
+.node.offline{border-style:dashed}
 .node.recommended{border-color:rgba(36,220,139,.32);box-shadow:inset 0 0 35px rgba(36,220,139,.035)}
 .node-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .loc{display:flex;align-items:center;gap:10px;min-width:0}
@@ -246,10 +247,6 @@ body:after{
 
 .brand-name{
   font-size:1.12rem !important;
-  background:linear-gradient(90deg,#fff5c7,#ffc852,#fff1ae);
-  -webkit-background-clip:text;
-  background-clip:text;
-  color:transparent !important;
   letter-spacing:.055em !important;
 }
 
@@ -329,7 +326,7 @@ body:after{
 
 .user-name{
   font-size:1.34rem !important;
-  color:#fff8e3;
+  color:var(--text);
 }
 
 .mini-grid{gap:11px !important}
@@ -510,7 +507,6 @@ a.client:hover{
 .footer{
   padding:24px 10px !important;
   letter-spacing:.10em;
-  opacity:.72;
 }
 
 .pn-reveal{
@@ -634,8 +630,7 @@ body{
 
 .title,.section-title{text-shadow:0 4px 25px rgba(255,185,42,.08)}
 .title{
-  background:linear-gradient(92deg,#fff9e7 5%,#ffe394 42%,#fff6dc 72%,#ffc948);
-  -webkit-background-clip:text;background-clip:text;color:transparent !important;
+  color:var(--gold3);
 }
 .status.on .dot{
   box-shadow:0 0 0 0 rgba(39,228,154,.52),0 0 15px rgba(39,228,154,.55);
@@ -883,7 +878,7 @@ html[data-theme="light"] .client-meta,
 html[data-theme="light"] .renewal-copy span,
 html[data-theme="light"] .renewal-state,
 html[data-theme="light"] .guide{
-  color:#786a57 !important;
+  color:var(--muted) !important;
 }
 
 html[data-theme="light"] .brand-name,
@@ -893,11 +888,14 @@ html[data-theme="light"] .download{
   color:#815000 !important;
 }
 
-html[data-theme="light"] .title{
-  background:linear-gradient(92deg,#3b2508 5%,#9b6200 42%,#3b2508 75%,#be7600) !important;
-  -webkit-background-clip:text !important;
-  background-clip:text !important;
-  color:transparent !important;
+html[data-theme="light"] .device-card,
+html[data-theme="light"] .pn5-modal,
+html[data-theme="light"] .pn5-toast{
+  background:var(--card);
+}
+
+html[data-theme="light"] .renewal-btn.enabled{
+  color:var(--green);
 }
 
 html[data-theme="light"] .icon-btn{
@@ -1913,8 +1911,8 @@ html[data-theme="light"] .pn-notify-test{
   <div class="footer">PRIVATE NETWORK · Secure OpenVPN Access</div>
 </div>
 
-<script src="/sub-assets/qr/qrcode.js"></script>
-<script>
+<script nonce="{{ script_nonce }}" src="/sub-assets/qr/qrcode.js"></script>
+<script nonce="{{ script_nonce }}">
 const TOTAL={{ total or 0 }};
 const USED={{ used or 0 }};
 const GB=1024*1024*1024;
@@ -1996,7 +1994,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 
 
 
-<script>
+<script nonce="{{ script_nonce }}">
 /* PN_SUB_V5_RUNTIME */
 (function(){
   "use strict";
@@ -2314,7 +2312,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 })();
 </script>
 
-<script>
+<script nonce="{{ script_nonce }}">
 /* PN_SUB_V6_1_BACKGROUND_PUSH */
 (function(){
   "use strict";
@@ -2628,7 +2626,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 })();
 </script>
 
-<script>
+<script nonce="{{ script_nonce }}">
 /* PN_SUB_V6_1_THEME_RUNTIME */
 (function(){
   const oldBtn = document.getElementById("themeBtn");
@@ -2687,7 +2685,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 </script>
 
 
-<script>
+<script nonce="{{ script_nonce }}">
 /* PN_SUB_V6_2_1_COPY_RUNTIME */
 (function(){
   "use strict";
@@ -2776,7 +2774,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 </script>
 
 
-<script>
+<script nonce="{{ script_nonce }}">
 /* PN_SUB_V6_3_ICON_RUNTIME */
 (function(){
   "use strict";
@@ -2838,7 +2836,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 </script>
 
 
-<script>
+<script nonce="{{ script_nonce }}">
 /* PN_SUB_V6_4_ICON_LAYOUT_RUNTIME */
 (function(){
   "use strict";
@@ -3133,7 +3131,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 </script>
 
 
-<script>
+<script nonce="{{ script_nonce }}">
 /* PN_SUB_V6_4_1_COPY_RUNTIME */
 (function(){
   "use strict";
@@ -3196,7 +3194,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 </script>
 
 
-<script>
+<script nonce="{{ script_nonce }}">
 /* PN_SUB_V6_4_3_REAL_PUSH_TEST */
 (function(){
   const parts=location.pathname.split('/').filter(Boolean), subPath=parts[0]||'sub', uuid=parts[1]||'';
@@ -3229,7 +3227,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 </script>
 
 
-<script>
+<script nonce="{{ script_nonce }}">
 /* PN_SUB_V6_4_4_REAL_PUSH_TEST */
 (function(){
   const parts=location.pathname.split('/').filter(Boolean), subPath=parts[0]||'sub', uuid=parts[1]||'';
@@ -3265,7 +3263,7 @@ document.querySelectorAll('.node-qr').forEach(function(button){
 
 
 
-<script id="pv-turkey-flag-patch">
+<script nonce="{{ script_nonce }}" id="pv-turkey-flag-patch">
 document.addEventListener("DOMContentLoaded", function () {
 
     document.querySelectorAll(".pv-turkey-flag").forEach(e => e.remove());

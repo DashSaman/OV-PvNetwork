@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext, useCallback } from 'react';
 import apiClient from '../services/api';
+import { t } from '../i18n';
 
 const AuthContext = createContext(null);
 
@@ -16,7 +17,9 @@ const decodeJwtPayload = (token) => {
 
 const loadValidToken = () => {
   const storedToken = localStorage.getItem('authToken');
-  if (!storedToken) return null;
+  if (!storedToken) {
+    return Number(localStorage.getItem('pvnBrowserExpiry')) * 1000 > Date.now() ? 'browser' : null;
+  }
   try {
     const payload = decodeJwtPayload(storedToken);
     if (!payload.exp || payload.exp * 1000 <= Date.now()) throw new Error('JWT expired');
@@ -31,7 +34,7 @@ const loadValidToken = () => {
 export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => loadValidToken());
   const [userRole, setUserRole] = useState(() => (
-    localStorage.getItem('authToken') ? localStorage.getItem('userRole') : null
+    token ? localStorage.getItem('userRole') : null
   ));
 
   const login = async (username, password, otp = '') => {
@@ -43,6 +46,15 @@ export const AuthProvider = ({ children }) => {
       skipAuth: true,
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     });
+    if (response.data.browser_session) {
+      localStorage.removeItem('authToken');
+      localStorage.setItem('pvnBrowserExpiry', String(response.data.expires));
+      localStorage.setItem('userRole', response.data.type);
+      setToken('browser');
+      setUserRole(response.data.type);
+      return;
+    }
+    localStorage.removeItem('pvnBrowserExpiry');
     const newToken = response.data.access_token;
     const payload = decodeJwtPayload(newToken);
     localStorage.setItem('authToken', newToken);
@@ -64,6 +76,7 @@ export const AuthProvider = ({ children }) => {
       sessionStorage.removeItem('pvnPendingAuthToken');
       return false;
     }
+    localStorage.removeItem('pvnBrowserExpiry');
     localStorage.setItem('authToken', pending);
     localStorage.setItem('userRole', payload.type);
     sessionStorage.removeItem('pvnPendingAuthToken');
@@ -76,7 +89,18 @@ export const AuthProvider = ({ children }) => {
     sessionStorage.removeItem('pvnPendingAuthToken');
   }, []);
 
-  const logout = () => {
+  const logout = async () => {
+    if (token === 'browser') {
+      try {
+        await apiClient.post('/logout', null, { skipUnauthorizedReload: true, timeout: 5000 });
+      } catch (error) {
+        if (error.response?.status !== 401) {
+          window.alert(t('session.logoutFailed'));
+          return;
+        }
+      }
+    }
+    localStorage.removeItem('pvnBrowserExpiry');
     localStorage.removeItem('authToken');
     localStorage.removeItem('userRole');
     sessionStorage.removeItem('pvnPendingAuthToken');

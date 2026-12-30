@@ -397,7 +397,7 @@ def get_users_usage() -> UsersUsage | None:
         line = line.strip()
         if line.startswith(("CLIENT_LIST,", "CLIENT_LIST\t")):
             parts = next(csv.reader([line], delimiter="\t" if "\t" in line else ","))
-            if len(parts) < 7 or not _pvnetwork_safe_name(parts[1]):
+            if len(parts) < 7 or parts[1] == "UNDEF" or not _pvnetwork_safe_name(parts[1]):
                 continue
             username = parts[1]
             try:

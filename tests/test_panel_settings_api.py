@@ -211,6 +211,16 @@ class PanelSettingsApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("jwt", serialized)
         spawn.assert_called_once()
 
+    async def test_browser_rotation_does_not_issue_a_script_readable_bearer(self):
+        with patch.object(runtime, "spawn_apply_helper", return_value=3333):
+            response = await self.router.apply_panel_settings(
+                self.request(new_username="new-owner", new_password="new-password-456"),
+                db=self.db,
+                user=dict(self.main_user, session_ref="demo"),
+            )
+        self.assertIsNone(response.data["pending_access_token"])
+        self.assertTrue(response.data["requires_login"])
+
     async def test_credential_rotation_returns_pending_token_and_records_totp_row_id(self):
         with patch.object(runtime, "spawn_apply_helper", return_value=3333):
             response = await self.router.apply_panel_settings(

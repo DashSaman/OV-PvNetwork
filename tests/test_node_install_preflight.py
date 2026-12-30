@@ -79,14 +79,49 @@ class NodeInstallPreflightTests(unittest.TestCase):
     def test_fresh_node_packages_preserve_existing_packages_and_services(self):
         from unittest.mock import patch
         module=self.module()
-        installed=['ca-certificates','python3','python3-venv','openssl','socat','curl','iptables','iproute2','tcpdump','openvpn']
+        installed=['ca-certificates','python3','openssl','socat','curl','iptables','iproute2','tcpdump','openvpn']
         status=''.join(name+'\tinstall ok installed\n' for name in installed)
         with patch.object(module,'run',side_effect=[status,'','Inst easy-rsa (3.1.6 Ubuntu)\nConf easy-rsa (3.1.6 Ubuntu)\n','']) as run:
             module.install_dependencies('fresh')
         install=run.call_args.args[0]
         self.assertIn('--no-upgrade',install);self.assertEqual(install[-1],'easy-rsa')
         self.assertNotIn('openvpn',install)
+        self.assertNotIn('python3-venv',install)
+        self.assertIn('--no-remove',install)
         self.assertEqual(run.call_args.kwargs['env']['NEEDRESTART_MODE'],'l')
+
+    def test_node_toolchain_installs_only_verified_uv_without_system_venv_or_pip(self):
+        import hashlib, json, os, tempfile, zipfile
+        from unittest.mock import patch
+        from scripts import pvnetwork_install as setup
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/'ops').mkdir()
+            wheel = root/'uv.whl'
+            payload = b'fixture executable'
+            with zipfile.ZipFile(wheel, 'w') as archive:
+                archive.writestr('uv-0.13.0.data/scripts/uv', payload)
+                archive.writestr('unrelated', b'not installed')
+            spec = dict(url='https://files.pythonhosted.org/fixture', filename=wheel.name,
+                        sha256=hashlib.sha256(wheel.read_bytes()).hexdigest())
+            pins = dict(uv_version='0.13.0', python_version='3.12.15', platforms={'x86_64':{'uv':spec}})
+            (root/'ops/toolchain.json').write_text(json.dumps(pins))
+            with patch.object(setup, 'TOOLS', root/'tools'), patch.object(setup, 'command') as run, \
+                    patch.dict(os.environ, PVNETWORK_TOOL_CACHE=str(root)):
+                uv, _, version = setup.install_toolchain(root, 'x86_64', install_os_packages=False, include_node=False)
+                self.assertEqual(uv, root/'tools/bootstrap/bin/uv')
+                self.assertEqual(uv.read_bytes(), payload)
+                if os.name == 'posix':
+                    self.assertEqual(uv.stat().st_mode & 0o777, 0o700)
+                self.assertEqual(list(uv.parent.iterdir()), [uv])
+                self.assertEqual(run.call_count, 1)
+                self.assertEqual(run.call_args.args[0], [uv, 'python', 'install', version])
+                (root/'tools'/wheel.name).unlink()
+                wheel.write_bytes(b'changed')
+                with self.assertRaisesRegex(ValueError, 'checksum'):
+                    setup.install_toolchain(root, 'x86_64', install_os_packages=False, include_node=False)
+                self.assertEqual(uv.read_bytes(), payload)
+                self.assertEqual(run.call_count, 1)
 
     def test_preflight_cli_does_not_create_installed_state_or_lock(self):
         from unittest.mock import patch

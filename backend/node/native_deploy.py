@@ -13,6 +13,9 @@ from backend.security_ssh import configure_ssh_client, sha256_fingerprint
 PYTHON_BOOTSTRAP = r'''
 set -eu
 code=$1; mode=$2; api=$3; vpn=$4; protocol=$5
+# sudo commonly clears SSH_CONNECTION and SSH_CLIENT. The login shell
+# passes just the peer address as a quoted argument before that reset.
+export PVNETWORK_SSH_PEER="${6:-${7:-}}"
 if command -v python3 >/dev/null 2>&1 && python3 -c 'import ssl,json,tarfile,urllib.request' >/dev/null 2>&1; then
  exec python3 -c "$code"
 fi
@@ -72,7 +75,9 @@ def bootstrap_command(username, code, configuration):
         raise ValueError('invalid Python prerequisite preflight arguments')
     if protocol=='tcp' and ports[0]==ports[1]:raise ValueError('API and VPN cannot use the same TCP port')
     prefix='' if username=='root' else 'sudo -n '
-    return prefix+'sh -c '+shlex.quote(PYTHON_BOOTSTRAP)+' pvnetwork-python '+shlex.join([code,mode,str(ports[0]),str(ports[1]),protocol])
+    arguments=shlex.join([code,mode,str(ports[0]),str(ports[1]),protocol])
+    return (prefix+'sh -c '+shlex.quote(PYTHON_BOOTSTRAP)+' pvnetwork-python '+arguments
+            +' "${SSH_CONNECTION%% *}" "${SSH_CLIENT%% *}"')
 
 
 BOOTSTRAP = r'''
@@ -81,7 +86,8 @@ if os.geteuid()!=0:raise SystemExit('root or passwordless sudo required')
 message=json.load(sys.stdin)
 configuration=message.get('configuration',{})
 if message.get('action','install')=='install' and not configuration.get('panel_source_ip'):
- configuration['panel_source_ip']=os.getenv('SSH_CONNECTION',os.getenv('SSH_CLIENT','')).split(' ')[0]
+ peer=os.getenv('PVNETWORK_SSH_PEER') or os.getenv('SSH_CONNECTION') or os.getenv('SSH_CLIENT','')
+ configuration['panel_source_ip']=peer.split(' ')[0]
 payload=base64.b64decode(message['source'],validate=True)
 if len(payload)>16*1024**2 or hashlib.sha256(payload).hexdigest()!=message['sha256']:raise SystemExit('node source checksum mismatch')
 with tempfile.TemporaryDirectory(prefix='pvnetwork-node-source-') as directory:
@@ -127,23 +133,29 @@ def private_key(value, passphrase=None):
 
 
 def connect(host,port,username,password=None,key=None,passphrase=None,fingerprint=None):
-    client=paramiko.SSHClient();configure_ssh_client(client,expected_fingerprint=fingerprint)
-    client.connect(hostname=host,port=port,username=username,password=password or None,
-                   pkey=private_key(key,passphrase) if key else None,
-                   timeout=20,banner_timeout=20,auth_timeout=20,allow_agent=False,look_for_keys=False)
-    return client
+    client=paramiko.SSHClient()
+    try:
+        configure_ssh_client(client,expected_fingerprint=fingerprint)
+        client.connect(hostname=host,port=port,username=username,password=password or None,
+                       pkey=private_key(key,passphrase) if key else None,
+                       timeout=20,banner_timeout=20,auth_timeout=20,allow_agent=False,look_for_keys=False)
+        return client
+    except BaseException:
+        client.close()
+        raise
 
 
 def execute(client, command, payload, report, timeout, secret_values=()):
     transport=client.get_transport()
     if transport is None:raise RuntimeError('SSH transport unavailable')
-    channel=transport.open_session(timeout=20);channel.settimeout(30)
-    # Callers build a fixed, shlex-quoted bootstrap; all user fields travel as stdin JSON.
-    channel.exec_command(command)  # nosec B601
-    if payload:channel.sendall(payload)
-    channel.shutdown_write();deadline=time.monotonic()+timeout
-    buffer='';result=None;error=None
+    channel=transport.open_session(timeout=20)
     try:
+        channel.settimeout(30)
+        # Callers build a fixed, shlex-quoted bootstrap; all user fields travel as stdin JSON.
+        channel.exec_command(command)  # nosec B601
+        if payload:channel.sendall(payload)
+        channel.shutdown_write();deadline=time.monotonic()+timeout
+        buffer='';result=None;error=None
         while not channel.exit_status_ready() or channel.recv_ready() or channel.recv_stderr_ready():
             if time.monotonic()>deadline:raise TimeoutError('node installation timed out; inspect the owned remote transaction before retry')
             if channel.recv_stderr_ready():

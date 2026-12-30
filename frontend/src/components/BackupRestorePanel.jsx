@@ -13,6 +13,8 @@ import apiClient from '../services/api';
 import { useTranslation } from 'react-i18next';
 
 
+const pendingRestore = 'pvnRestoreJob';
+const uploadLimit = 240 * 1024 * 1024;
 const delay = (milliseconds) => new Promise((resolve) => {
   window.setTimeout(resolve, milliseconds);
 });
@@ -21,7 +23,7 @@ const delay = (milliseconds) => new Promise((resolve) => {
 const formatBytes = (value) => {
   const bytes = Number(value || 0);
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
   const index = Math.min(
     Math.floor(Math.log(bytes) / Math.log(1024)),
     units.length - 1,
@@ -38,6 +40,9 @@ export default function BackupRestorePanel() {
   const [downloading, setDownloading] = useState('');
   const [restoring, setRestoring] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
+  const [freeBytes, setFreeBytes] = useState(null);
+  const invalidFile = selectedFile && (!selectedFile.size || selectedFile.size > uploadLimit
+    || (Number.isFinite(freeBytes) && selectedFile.size > freeBytes));
   const [confirmation, setConfirmation] = useState('');
   const [savedDays, setSavedDays] = useState(null);
   const [draftDays, setDraftDays] = useState(null);
@@ -77,6 +82,7 @@ export default function BackupRestorePanel() {
       const revision = daysRevision.current;
       const response = await apiClient.get('/backups/', { params: { summary: true }, timeout: 30000 });
       if (alive.current) {
+        setFreeBytes(response.data?.data?.upload_free_bytes ?? null);
         setBackups(response.data?.data?.backups || []);
         const days = response.data?.data?.backup_retention_days;
         if (revision === daysRevision.current && Number.isInteger(days)) setSavedDays(days);
@@ -156,19 +162,21 @@ export default function BackupRestorePanel() {
     }
   };
 
-  const pollRestore = async (jobId) => {
+  const pollRestore = async (jobId, signal) => {
     let temporaryFailures = 0;
     for (let attempt = 0; attempt < 240; attempt += 1) {
       await delay(2000);
-      if (!alive.current) return;
+      if (!alive.current || signal?.aborted) return;
       try {
         const response = await apiClient.get(
           `/backups/restore/${jobId}`,
-          { timeout: 10000 },
+          { timeout: 10000, signal },
         );
+        if (!alive.current || signal?.aborted) return;
         temporaryFailures = 0;
         const next = response.data?.data;
         if (next) setJob(next);
+        if (['succeeded', 'failed'].includes(next?.state)) sessionStorage.removeItem(pendingRestore);
         if (next?.state === 'succeeded') {
           setMessage(t('backup.restoreOk', 'اطلاعات و تنظیمات پنل با موفقیت بازیابی شد.'));
           await loadBackups(true);
@@ -180,6 +188,11 @@ export default function BackupRestorePanel() {
           throw terminalError;
         }
       } catch (exception) {
+        if (signal?.aborted) return;
+        if ([403, 404].includes(exception?.response?.status)) {
+          sessionStorage.removeItem(pendingRestore);
+          throw exception;
+        }
         if (exception?.restoreTerminal) throw exception;
         temporaryFailures += 1;
         if (exception?.response?.status === 401) return;
@@ -189,11 +202,26 @@ export default function BackupRestorePanel() {
     throw new Error(t('backup.restoreTimeout', 'زمان انتظار بازیابی تمام شد؛ وضعیت سرویس را بررسی کنید.'));
   };
 
+  useEffect(() => {
+    const saved = sessionStorage.getItem(pendingRestore);
+    if (!saved || !/^[a-f0-9]{24}$/.test(saved)) return undefined;
+    const controller = new AbortController();
+    setRestoring(true);
+    setJob({ state: 'running', progress: 0, message: t('jobs.resume') });
+    pollRestore(saved, controller.signal).catch(exception => {
+      if (!controller.signal.aborted) setError(errorText(exception));
+    }).finally(() => { if (!controller.signal.aborted) setRestoring(false); });
+    return () => controller.abort();
+    // Resume only on mount. The status reader never submits another restore.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const restoreBackup = async () => {
     if (!selectedFile) {
       setError(t('backup.fileRequired', 'ابتدا فایل بکاپ را انتخاب کنید.'));
       return;
     }
+    if (invalidFile) return;
     if (confirmation.trim() !== 'RESTORE') {
       setError(t('backup.confirmRequired', 'برای تأیید، عبارت RESTORE را دقیق وارد کنید.'));
       return;
@@ -216,6 +244,7 @@ export default function BackupRestorePanel() {
       });
       const started = response.data?.data;
       if (!started?.job_id) throw new Error(t('backup.jobIdMissing', 'شناسه عملیات بازیابی دریافت نشد.'));
+      sessionStorage.setItem(pendingRestore, started.job_id);
       setJob(started);
       await pollRestore(started.job_id);
       if (alive.current) {
@@ -389,13 +418,20 @@ export default function BackupRestorePanel() {
             aria-label={t('backup.restoreTitle', 'Restore from file')}
             accept=".tar.gz,.tgz,application/gzip"
             disabled={restoring}
-            onChange={(event) => setSelectedFile(event.target.files?.[0] || null)}
+            aria-describedby="upload-preflight"
+            onChange={(event) => { setSelectedFile(event.target.files?.[0] || null); setConfirmation(''); }}
           />
+          <p role="status" id="upload-preflight">
+            {t('backup.uploadSize')} <bdi>{formatBytes(selectedFile?.size)} / 240 MiB</bdi>
+            {Number.isFinite(freeBytes) && <> · {t('backup.free')} <bdi>{formatBytes(freeBytes)}</bdi></>}
+            {invalidFile && <strong> · {t('backup.sizeError')}</strong>}
+          </p>
           <input
             className="ov-backup-input"
             type="text"
             dir="ltr"
             autoComplete="off"
+            aria-label={t('backup.restorePlaceholder')}
             placeholder={t('backup.restorePlaceholder', 'برای تأیید بنویسید: RESTORE')}
             value={confirmation}
             disabled={restoring}
@@ -404,7 +440,7 @@ export default function BackupRestorePanel() {
           <button
             type="button"
             className="ov-backup-button danger"
-            disabled={restoring || !selectedFile || confirmation.trim() !== 'RESTORE'}
+            disabled={restoring || !selectedFile || invalidFile || confirmation.trim() !== 'RESTORE'}
             onClick={restoreBackup}
           >
             <FiUploadCloud /> {restoring ? t('backup.restoring', 'در حال بازیابی…') : t('backup.restoreStart', 'شروع بازیابی')}

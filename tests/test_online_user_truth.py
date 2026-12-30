@@ -152,7 +152,9 @@ class OnlineUserTruthAsyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('@router.get("/presence"', users_router)
         self.assertIn("apiClient.get('/users/presence', { signal })", user_page)
         self.assertIn('startVisiblePolling(fetchPresence, 1000)', user_page)
-        self.assertIn('startVisiblePolling(() => fetchUsers(false, true), 30000)', user_page)
+        refresh = user_page.split('const stopUsers = startVisiblePolling(', 1)[1].split('stopUsers();', 1)[0]
+        self.assertIn('fetchUsers(false, true)', refresh)
+        self.assertIn('}, 30000);', refresh)
 
 
 if __name__ == "__main__":

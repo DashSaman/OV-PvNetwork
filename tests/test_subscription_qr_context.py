@@ -9,11 +9,11 @@ LABEL="');globalThis.pvnDemoXss=1;//"
 URL='https://demo.example.invalid/sub/download/demo-user/'+LABEL
 
 
-def render_fixture():
+def render_fixture(nonce='demo-only-fixture'):
     environment=Environment(loader=FileSystemLoader(ROOT/'frontend/templates'),
                             autoescape=select_autoescape(['html']))
     return environment.get_template('subscription.html').render(
-        name='demo-user',is_active=True,total=1000,used=100,expiry_date='2030-01-01',
+        script_nonce=nonce, name='demo-user',is_active=True,total=1000,used=100,expiry_date='2030-01-01',
         device_limit=1,anyconnect=None,ovpn_download_links={LABEL:URL},
         node_health={LABEL:{'recommended':True,'online':True,'load':10,'mbps':1,
                            'flag':'Demo','state':'normal','state_fa':'Demo'}})

@@ -2,7 +2,9 @@ import asyncio,time
 from datetime import date
 from fastapi import APIRouter,Depends,HTTPException,Query
 from pydantic import BaseModel,Field
-from sqlalchemy import func
+from sqlalchemy import func, case
+from backend.operations.diagnostics import snapshot
+from backend.auth.authorization import require_interactive_main_admin
 from sqlalchemy.orm import Session
 from backend.auth.auth import get_current_user
 from backend.db.engine import get_db
@@ -26,7 +28,27 @@ class Transfer(BaseModel):source_node_id:int;target_node_id:int;user_uuids:list[
 def client(n):return NodeRequests(n.address,n.port,n.key,n.tunnel_address or n.address,n.protocol,n.ovpn_port)
 @router.get('/dashboard',response_model=ResponseModel)
 async def dashboard(db:Session=Depends(get_db),u:dict=Depends(get_current_user)):
- main(u);users=db.query(User);nodes=await build_nodes_health(db);now=date.today();data={'users_total':users.count(),'users_active':users.filter(User.is_active.is_(True)).count(),'users_expired':users.filter(User.expiry_date<now).count(),'online_sessions':db.query(ActiveSession).count(),'nodes_total':len(nodes),'nodes_healthy':sum(x.get('health')=='healthy' for x in nodes),'nodes_degraded':sum(x.get('health')=='degraded' for x in nodes),'nodes_offline':sum(x.get('health')=='offline' for x in nodes),'allocated_bytes':int(db.query(func.coalesce(func.sum(User.total),0)).scalar() or 0),'used_bytes':int(db.query(func.coalesce(func.sum(User.used),0)).scalar() or 0)};return ResponseModel(success=True,msg='Operations dashboard',data=data)
+    main(u)
+    nodes = await build_nodes_health(db)
+    total, active, expired, allocated, used = db.query(
+        func.count(User.id), func.count(case((User.is_active.is_(True), 1))),
+        func.count(case((User.expiry_date < date.today(), 1))), func.sum(User.total), func.sum(User.used)
+    ).one()
+    data = {"users_total": total, "users_active": active, "users_expired": expired,
+            "online_sessions": db.query(ActiveSession).count(), "nodes_total": len(nodes),
+            "allocated_bytes": int(allocated or 0), "used_bytes": int(used or 0)}
+    for health in ("healthy", "degraded", "offline"):
+        data["nodes_" + health] = sum(node.get("health") == health for node in nodes)
+    return ResponseModel(success=True, msg="Operations dashboard", data=data)
+
+
+@router.get("/diagnostics", response_model=ResponseModel)
+def diagnostics(db: Session = Depends(get_db), u: dict = Depends(get_current_user)):
+    require_interactive_main_admin(u)
+    return ResponseModel(success=True, msg="Aggregate diagnostics",
+                         data=snapshot(db, db.query(func.count(User.uuid)).scalar()))
+
+
 @router.get('/users/{uuid}/history',response_model=ResponseModel)
 async def history(uuid:str,days:int=Query(30,ge=1,le=365),db:Session=Depends(get_db),u:dict=Depends(get_current_user)):
  main(u);cut=int(time.time())-days*86400;rows=db.query(UsageHistory).filter(UsageHistory.user_uuid==uuid,UsageHistory.sampled_at>=cut).order_by(UsageHistory.sampled_at).all();return ResponseModel(success=True,msg='Usage history',data=[{'used':x.used,'total':x.total,'sampled_at':x.sampled_at} for x in rows])
@@ -39,7 +61,7 @@ async def bulk(q: Bulk, db: Session = Depends(get_db), u: dict = Depends(get_cur
     return ResponseModel(success=not result['failed'], msg='Bulk operation completed', data=result)
 
 
-async def _run_for_users(uuids, action, db):
+async def _run_for_users(uuids, action, db, progress=None):
     completed, failed = [], []
     for uuid in dict.fromkeys(uuids):
         try:
@@ -54,6 +76,8 @@ async def _run_for_users(uuids, action, db):
             failed.append({'uuid': uuid, 'error': 'Account operation failed; check node status and retry'})
         else:
             completed.append(uuid)
+        if progress:
+            progress(len(completed) + len(failed))
     return {'completed': completed, 'failed': failed}
 
 
@@ -128,8 +152,31 @@ async def transfer(q: Transfer, db: Session = Depends(get_db), u: dict = Depends
     uuids = q.user_uuids
     if uuids is None:
         uuids = [uuid for (uuid,) in db.query(UserNode.user_uuid).filter_by(node_id=source.id)]
-    result = await _run_for_users(uuids, lambda uuid: _move_account(uuid, source.id, target.id, db, u), db)
+    from backend.node import deploy
+    job = deploy.new_deploy_job("transfer")
+    job.state = "running"
+    total = max(1, len(set(uuids)))
+    def progress(done):
+        percent = min(99, int(done * 100 / total))
+        if not done or percent > job.progress:
+            deploy.update_job(job, percent, "transfer", "Transferring assignments")
+    progress(0)
+    try:
+        result = await _run_for_users(uuids, lambda uuid: _move_account(uuid, source.id, target.id, db, u), db, progress)
+    except BaseException:
+        deploy.fail_job(job, RuntimeError("Transfer interrupted. Review assignments before retrying."))
+        raise
+    job.state = "failed" if result["failed"] else "succeeded"
+    deploy.update_job(job, 100, "transfer", "Check user assignments" if result["failed"] else "Transfer complete")
     return ResponseModel(success=not result['failed'], msg='Transfer completed', data=result)
+
+@router.get("/jobs", response_model=ResponseModel)
+def jobs(u: dict = Depends(get_current_user)):
+    require_interactive_main_admin(u)
+    from backend.operations.job_status import recent_jobs
+    return ResponseModel(success=True, msg="Recent operations", data=recent_jobs())
+
+
 @router.get('/audit',response_model=ResponseModel)
 async def audit(limit:int=Query(200,ge=1,le=500),db:Session=Depends(get_db),u:dict=Depends(get_current_user)):
  main(u);rows=db.query(AuditLog).order_by(AuditLog.id.desc()).limit(limit).all();return ResponseModel(success=True,msg='Audit',data=[{'id':x.id,'actor':x.actor,'action':x.action,'resource':x.resource,'success':x.success,'status_code':x.status_code,'ip_address':x.ip_address,'duration_ms':x.duration_ms,'created_at':x.created_at} for x in rows])

@@ -64,12 +64,15 @@ class AuditMiddleware(BaseHTTPMiddleware):
             response.headers["X-Request-ID"] = request_id
             return response
         finally:
+            if request.url.path.startswith("/api/"):
+                from backend.operations.diagnostics import observe
+                observe("api", start, status)
             if (
                 request.method in {"POST", "PUT", "PATCH", "DELETE"}
                 and request.url.path.startswith("/api")
             ):
                 authorization = request.headers.get("authorization", "")
-                actor, actor_type = _resolve_actor(authorization)
+                actor, actor_type = getattr(request.state, "browser_actor", None) or _resolve_actor(authorization)
 
                 ip = client_ip(request)
 

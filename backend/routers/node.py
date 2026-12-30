@@ -340,6 +340,7 @@ async def delete_node(
 
 
 # PVNETWORK_AUTO_NODE_DEPLOY_V3
+import logging
 import threading
 import urllib.error
 import urllib.request
@@ -519,12 +520,15 @@ def _sync_existing_assignments_to_node(db, node) -> dict:
 
 
 
+def _clear_deploy_credentials(data):
+    for field in ("ssh_password", "ssh_private_key", "ssh_key_passphrase"):
+        data[field] = ""
+
+
 def _run_deploy_job(job, request_data: dict) -> None:
     lock = host_deploy_lock(request_data["address"])
-    if not lock.acquire(blocking=False):
-        fail_job(job, RuntimeError("Another deployment is already running for this address"))
-        return
-    db = SessionLocal()
+    acquired = False
+    db = None
     result = None
     registered = False
     def remote_control(action):
@@ -534,6 +538,10 @@ def _run_deploy_job(job, request_data: dict) -> None:
                        password=request_data.get('ssh_password'),key=request_data.get('ssh_private_key'),
                        passphrase=request_data.get('ssh_key_passphrase'),fingerprint=result.fingerprint)
     try:
+        acquired = lock.acquire(blocking=False)
+        if not acquired:
+            raise RuntimeError("Another deployment is already running for this address")
+        db = SessionLocal()
         job.state = "running"
 
         request_data["name"] = _normalize_auto_node_name(
@@ -676,23 +684,37 @@ def _run_deploy_job(job, request_data: dict) -> None:
             "mode": request_data.get('mode','fresh'),
         })
     except Exception as exc:
-        db.rollback()
-        if result is not None and not registered:
+        rollback_ok = True
+        if db is not None:
+            try:
+                db.rollback()
+            except Exception:
+                rollback_ok = False
+                exc = RuntimeError("Database rollback could not be confirmed. Check the deployment before retrying.")
+        if result is not None and not registered and rollback_ok:
             # A commit can succeed before the client sees an exception. Confirm
             # durable registration before considering any remote rollback.
-            with SessionLocal() as proof:
-                registered=proof.query(Node).filter(Node.address==result.address,Node.port==result.api_port,Node.key==result.api_key).first() is not None
-            if not registered:
-                try:remote_control('rollback')
-                except Exception:
-                    exc=RuntimeError('Registration failed and remote recovery is pending; inspect the owned node transaction before retry')
+            try:
+                with SessionLocal() as proof:
+                    registered=proof.query(Node).filter(Node.address==result.address,Node.port==result.api_port,Node.key==result.api_key).first() is not None
+            except Exception:
+                exc = RuntimeError("Node registration could not be confirmed. Check the panel and node before retrying.")
+            else:
+                if not registered:
+                    try:remote_control('rollback')
+                    except Exception:
+                        exc=RuntimeError('Registration failed and remote recovery is pending; inspect the owned node transaction before retry')
         fail_job(job, exc, [request_data.get('ssh_password'),request_data.get('ssh_private_key'),request_data.get('ssh_key_passphrase'),result.api_key if result else None])
     finally:
-        request_data["ssh_password"] = ""
-        request_data['ssh_private_key']=''
-        request_data['ssh_key_passphrase']=''
-        db.close()
-        lock.release()
+        _clear_deploy_credentials(request_data)
+        try:
+            if db is not None:
+                db.close()
+        except Exception:
+            logging.getLogger(__name__).warning("Could not close the deployment database session")
+        finally:
+            if acquired:
+                lock.release()
 
 
 @router.post("/deploy/", response_model=ResponseModel)
@@ -701,7 +723,13 @@ async def auto_deploy_node(request: AutoNodeDeployRequest, user: dict = Depends(
         raise HTTPException(status_code=403,detail='Main administrator access is required')
     data = request.model_dump()
     job = new_deploy_job(request.address)
-    threading.Thread(target=_run_deploy_job, args=(job, data), daemon=True).start()
+    try:
+        threading.Thread(target=_run_deploy_job, args=(job, data), daemon=True).start()
+    except Exception:
+        _clear_deploy_credentials(data)
+        reason = "The deployment worker could not start. No installation was attempted."
+        fail_job(job, RuntimeError(reason))
+        raise HTTPException(status_code=503, detail=reason) from None
     return ResponseModel(success=True, msg="Deployment started", data={"job_id": job.id})
 
 

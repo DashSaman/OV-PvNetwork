@@ -87,7 +87,11 @@ function PanelRuntimeCard() {
           sessionStorage.removeItem('pvnPanelSettingsChange');
           setApplying(false);
           setPanelMessage(t('panelSettings.complete'));
-          if (envelope.target_path && envelope.target_path !== envelope.previous_path) {
+          if (envelope.requires_login) {
+            localStorage.removeItem('pvnBrowserExpiry');
+            localStorage.removeItem('userRole');
+            window.location.replace(`/${encodeURIComponent(envelope.target_path)}/login`);
+          } else if (envelope.target_path && envelope.target_path !== envelope.previous_path) {
             window.location.assign(`/${envelope.target_path}/security`);
           } else {
             await loadPanel();
@@ -138,6 +142,7 @@ function PanelRuntimeCard() {
       stageReplacementToken(data.pending_access_token || null);
       const envelope = {
         change_id: data.change_id,
+        requires_login: Boolean(data.requires_login),
         status_token: data.status_token,
         target_path: data.target_path,
         previous_path: info?.panel_path || '',
@@ -192,8 +197,10 @@ export default function SecuritySettings() {
   const [setup, setSetup] = useState(null);
   const [recoveryCodes, setRecoveryCodes] = useState(null);
   const [name, setName] = useState('');
+  const [sessions, setSessions] = useState(null);
+  const [validDays, setValidDays] = useState(30);
   const [selectedScopes, setSelectedScopes] = useState([]);
-  const [token, setToken] = useState('');
+  const [issuedKey, setIssuedKey] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -264,17 +271,27 @@ export default function SecuritySettings() {
     setRecoveryCodes(null); setCode(''); await load();
   }, t('feature.saved'));
 
+  const listSessions = async () => {
+    const response = await apiClient.get('/security/sessions');
+    if (!Array.isArray(response.data?.data)) throw new Error(t('feature.loadFailed'));
+    setSessions(response.data.data);
+  };
   const createToken = () => run('token-create', async () => {
     const response = await apiClient.post('/security/tokens', {
-      name, scopes: selectedScopes, expires_at: null,
+      name, scopes: selectedScopes, expires_at: validDays ? Math.floor(Date.now() / 1000) + validDays * 86400 : null,
     }, { timeout: 12000 });
-    setToken(response.data.data.token); setName(''); await load();
+    setIssuedKey({ id: response.data.data.id, token: response.data.data.token });
+    setName(''); await load();
   });
 
-  const revokeToken = tokenId => run(`revoke-${tokenId}`, async () => {
-    await apiClient.delete(`/security/tokens/${tokenId}`, { timeout: 12000 });
-    await load();
-  }, t('feature.saved'));
+  const revokeToken = item => {
+    if (!window.confirm(t('api.confirmRevoke', { prefix: item.prefix }))) return;
+    return run(`revoke-${item.id}`, async () => {
+      await apiClient.delete(`/security/tokens/${item.id}`, { timeout: 12000 });
+      setIssuedKey(current => current?.id === item.id ? null : current);
+      await load();
+    }, t('api.revokedNotice'));
+  };
 
   return <div className="view">
     <div className="view-header"><h2>{t('ui.dbb6d4f17351')}</h2></div>
@@ -282,6 +299,22 @@ export default function SecuritySettings() {
     {message && <div className="success-message" role="status">{message}</div>}
 
     <PanelRuntimeCard />
+    <section className="monitor-form">
+      <h3>{t('session.title')}</h3>
+      <p>{t('session.help')}</p>
+      <button type="button" className="btn" disabled={Boolean(busy)}
+        onClick={() => run('sessions', listSessions, '')}>{t('session.load')}</button>
+      {sessions?.length === 0 && <p role="status">{t('session.empty')}</p>}
+      {sessions?.map(item => <p key={item.ref}>
+        <bdi>{item.device}</bdi> · {t('api.last')} <bdi>{new Date(item.last_used * 1000).toLocaleString()}</bdi>
+        {' · '}{t('api.until')} <bdi>{new Date(item.expires * 1000).toLocaleString()}</bdi>{' '}
+        {item.current ? t('session.current') : <button type="button" className="btn" disabled={Boolean(busy)}
+          onClick={() => run('session-revoke', async () => {
+            await apiClient.delete(`/security/sessions/${item.ref}`);
+            await listSessions();
+          }, t('feature.saved'))}>{t('session.revoke')}</button>}
+      </p>)}
+    </section>
 
     <section className="monitor-form">
       <label><input type="checkbox" checked={data.rate_limit_enabled} onChange={event => setData({...data, rate_limit_enabled: event.target.checked})}/>{t('ui.3ddc17b9f318')}</label>
@@ -311,12 +344,37 @@ export default function SecuritySettings() {
     </section>
 
     <section className="monitor-form">
-      <h3>{t('ui.731c458c5b55')}</h3>
-      <input value={name} placeholder={t('ui.6e84ac10f830')} onChange={event => setName(event.target.value)}/>
+      <h3 id="api-token-heading">{t('ui.731c458c5b55')}</h3>
+      <input maxLength={128} aria-label={t('ui.6e84ac10f830')} value={name} placeholder={t('ui.6e84ac10f830')} onChange={event => setName(event.target.value)}/>
+      <label>{t('api.duration')}
+        <select value={validDays} onChange={event => setValidDays(Number(event.target.value))}>
+          {[1, 7, 30, 90, 365, 0].map(days => <option key={days} value={days}>
+            {days ? t('api.days', { days }) : t('api.indefinite')}
+          </option>)}
+        </select>
+      </label>
+      <button type="button" className="btn" disabled={Boolean(busy)} onClick={() => setSelectedScopes(['users:read'])}>{t('api.onlyRead')}</button>
       {scopes.map(scope => <label key={scope}><input type="checkbox" checked={selectedScopes.includes(scope)} onChange={event => setSelectedScopes(current => event.target.checked ? [...current, scope] : current.filter(value => value !== scope))}/>{scope}</label>)}
       <button type="button" className="btn" disabled={Boolean(busy) || !name || !selectedScopes.length} onClick={createToken}>{t('ui.2d2f4541d99c')}</button>
-      {token && <textarea readOnly value={token} onFocus={event => event.target.select()}/>} 
-      <div className="table-container"><table><tbody>{data.tokens.map(item => <tr key={item.id}><td>{item.name}</td><td>{item.prefix}</td><td>{item.revoked_at ? t('ui.57ab5550d820') : t('ui.a733b809d2f1')}</td><td><button type="button" disabled={Boolean(busy) || Boolean(item.revoked_at)} onClick={() => revokeToken(item.id)}>{t('ui.e409bf474a5d')}</button></td></tr>)}</tbody></table></div>
+      {issuedKey?.token && <><textarea aria-label={t('api.once')} dir="ltr" readOnly value={issuedKey.token} onFocus={event => event.target.select()}/>
+        <button type="button" className="btn" onClick={() => setIssuedKey(null)}>{t('api.hide')}</button></>}
+      <div className="table-container" role="region" aria-labelledby="api-token-heading" tabIndex={0}><table>
+        <thead><tr>{['ui.6e84ac10f830', 'api.permissions', 'api.until', 'api.last', 'api.state'].map(key =>
+          <th key={key} scope="col">{t(key)}</th>)}</tr></thead>
+        <tbody>{data.tokens.map(item => {
+          const left = item.expires_at ? item.expires_at * 1000 - Date.now() : Infinity;
+          const state = item.revoked_at ? 'api.revoked' : left <= 0 ? 'api.expired'
+            : left < 7 * 86400000 ? 'api.soon' : 'ui.a733b809d2f1';
+          return <tr key={item.id}>
+            <td>{item.name}<br/><bdi>{item.prefix}</bdi></td>
+            <td><bdi>{(item.scopes || []).join(', ')}</bdi></td>
+            <td>{item.expires_at ? new Date(item.expires_at * 1000).toLocaleString() : t('api.indefinite')}</td>
+            <td>{item.last_used_at ? new Date(item.last_used_at * 1000).toLocaleString() : t('api.never')}</td>
+            <td>{t(state)} <button type="button" disabled={Boolean(busy) || Boolean(item.revoked_at)}
+              onClick={() => revokeToken(item)}>{t('api.revoke')} <bdi>{item.prefix}</bdi></button></td>
+          </tr>;
+        })}</tbody>
+      </table></div>
     </section>
   </div>;
 }

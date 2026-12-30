@@ -72,6 +72,45 @@ Before implementation, record the task and target release here **and commit/push
 
 ### Active release ledger
 
+#### Review queue following PVN-1056
+
+2026-12-30 · PVN-938. Rendered contrast exposed a nearly invisible username in the light subscription theme. The template and browser checks now cover Persian and English at phone, tablet and desktop widths. The synthetic page and QR checks passed locally. Physical screen readers remain open. PVN-809 repeated the complete install and two client connections on the revised agent. The usage endpoint matched both ledger entries on two reads with zero open sessions. The guest and client shared one physical host.
+
+2026-12-30 · PVN-809 follow-up. The Persian form submitted a fresh KVM installation using the reviewed API and a test administrator. All 664 existing packages retained their versions. The VM also exposed a pending OpenVPN handshake in the traffic ledger. The accounting change excludes the exact placeholder from usage and device heartbeats. Replaying a copy preserved both raw rows and the authenticated client's counters. Public VPS and independent-network acceptance remain open.
+
+2026-12-30 · PVN-809 now has [local VM evidence](docs/REVIEW-1056.md#local-acceptance-evidence). The deployment API installed a fresh node through pinned SSH and passwordless sudo on Ubuntu 24.04. A separate client namespace verified the generated profile, data, DNS and HTTPS over OpenVPN. External acceptance remains open.
+
+2026-12-30 · Follow-up fixtures verified failed node workers and uncertain registration (PVN-809), independent SQLite replacement keys (PVN-518), failed snapshot rejection (PVN-521), interrupted inventory publication (PVN-824), cancelled replacement enrollment (PVN-504) and 12 keyboard login checks in Chromium, Firefox and WebKit (PVN-938). These checks apply to the review branch only. Production access, backups and release keys were unchanged.
+
+2026-12-30 · The [panel deployment of the base](docs/DEPLOYMENT-v1.0.68.md) excluded this queue. Tests in this review now cover legacy and independent field keys (PVN-518), interrupted and concurrent recovery (PVN-521), rollback on certificate mismatch (PVN-809), cancelled browser authentication (PVN-504) and dual-target inventory checks (PVN-824). The deployed login was checked in Persian and English with forced colors and reduced motion (PVN-938). Independent acceptance remains open for all six.
+
+This branch stages independent proposals on the unmerged 1.0.68 candidate. Review each task separately and cut only one patch per accepted task, in order. The build identifier stays at the base version during evaluation. This branch is not an installable release. No deployment, live migration, credential replacement, external upload, signing with release keys or production cleanup is authorized by this queue.
+
+Draft #94 records implementation, isolated checks, operational limits and remaining live checks in [English](docs/REVIEW-1056.md) and [فارسی](docs/REVIEW-1056.fa.md). The isolated Linux suite on ad988b6 ran 829 tests with 88 environment skips and no failures. The 1.0.67 round trip and a 270.1 MiB SQLite recovery used synthetic data. All entries remain under review.
+
+- `v1.0.69` — [~] `PVN-805` Offline SQLite ID preflight and staged copy migration.
+- `v1.0.70` — [~] `PVN-836` Rehearsed upgrades and restoration of the previous data snapshot.
+- `v1.0.71` — [~] `PVN-518` Credential replacement checks and recovery procedure.
+- `v1.0.72` — [~] `PVN-809` Disposable node and external client acceptance checks.
+- `v1.0.73` — [~] `PVN-404` Usage history retention preview, disk warnings and bounded maintenance.
+- `v1.0.74` — [~] `PVN-616` Scoped user search, sorting and pagination.
+- `v1.0.75` — [~] `PVN-508` List and revoke interactive administrator sessions.
+- `v1.0.76` — [~] `PVN-521` Protected off-host backup export and restore rehearsal.
+- `v1.0.77` — [~] `PVN-457` Bounded diagnostic log rotation and tail reads.
+- `v1.0.78` — [~] `PVN-1010` Tighten subscription script policy.
+- `v1.0.79` — [~] `PVN-442` Bounded latency measurements for operators.
+- `v1.0.80` — [~] `PVN-625` Coordinate background schedules and limit memory for request accounting. Bound retries on SQLite push budget contention before dispatch.
+- `v1.0.81` — [~] `PVN-516` Token expiration and last-use controls.
+- `v1.0.82` — [~] `PVN-801` Private health diagnostics and guided setup.
+- `v1.0.83` — [~] `PVN-938` Assistive checks and long translations.
+- `v1.0.84` — [~] `PVN-137` Per-route transfer and request budgets.
+- `v1.0.85` — [~] `PVN-890` Large backup preflight and bounded comparison.
+- `v1.0.86` — [~] `PVN-504` Passkey and least-privilege pilot readiness.
+- `v1.0.87` — [~] `PVN-626` Resume and track long-running jobs.
+- `v1.0.88` — [~] `PVN-824` Release inventory and signature verification rehearsal.
+
+#### Prior candidate
+
 - `v1.0.68` — [~] `PVN-1056` Panel efficiency and reliability from sign-in through live monitoring. Measure the initial bundle, overlapping refreshes and backup-list I/O on isolated fixtures. Preserve tenant boundaries, recovery access, verified backups and existing deployment pins. The panel deployment is verified. Public release and installer promotion remain open.
   - 2026-12-30 · Owner-authorized panel deployment of [629def7](https://github.com/DashSaman/OV-PvNetwork/commit/629def7fecc1c7ab2f918dce14df4b13580bbef2) over the v1.0.66 runtime with v1.0.67 styling. Both [push](https://github.com/DashSaman/OV-PvNetwork/actions/runs/52774385190) and [PR](https://github.com/DashSaman/OV-PvNetwork/actions/runs/52774393194) checks passed. The native PostgreSQL snapshot was restored on a private socket. All 33 table counts, account and assignment fingerprints and usage counters matched. The program and runtime archive passed extraction checks. The old release, configuration and recorded reversal command remain private. No database migration. One panel restart took 3.294 seconds from switch to local health. No 5xx in the observed proxy window. Protected service PIDs stayed unchanged. Local and public health, assets and login, subscription links, read-only owner filtering and backup summary passed. [Evidence and limits](docs/DEPLOYMENT-v1.0.68.md).
   - Candidate checks on synthetic fixtures reduced entry JavaScript from 1,068,889 to 470,709 bytes and coalesced 12 simultaneous cold dashboard reads into one sample with independent owner filtering. Read-only backup summaries, verified download, second-factor recovery, paging, all 13 languages, hidden-tab polling and responsive quick edit have dedicated tests. The published installer remains pinned to v1.0.67. See [review notes](docs/RELEASE-NOTES-v1.0.68.md). CI, release and live evidence must be verified separately.

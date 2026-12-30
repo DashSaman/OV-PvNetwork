@@ -19,7 +19,7 @@ class SubscriptionQrTests(unittest.TestCase):
         self.assertIn('Kazuhiko Arase', source)
         # No CDN: the library is served same-origin only.
                 # PVN-1009: the library moved to the backend-served path with a correct MIME.
-        self.assertIn('<script src="/sub-assets/qr/qrcode.js"></script>', self.tpl)
+        self.assertIn('<script nonce="{{ script_nonce }}" src="/sub-assets/qr/qrcode.js"></script>', self.tpl)
         self.assertNotIn('cdn.jsdelivr', self.tpl)
         self.assertNotIn('unpkg.com', self.tpl)
 
