@@ -10,7 +10,7 @@ This is a review stack on candidate #93. All 20 items remain open for individual
 |---|---|
 | PVN-616 | Users now requests a page, scoped counts, stable sort and literal search. Tests cover 10,000 accounts, ownership changes and an empty last page. Older list responses still work. |
 | PVN-508 | For a new HTTPS sign-in the browser uses a Secure, HttpOnly, SameSite=Strict cookie. Check current and other sessions in Security, then revoke another session. Older bearer clients keep their existing behavior. Verify the trusted proxy preserves HTTPS and origin. |
-| PVN-516 | New API keys require an explicit scope selection. Review expiration, warning and last use. The form defaults to 30 days. Existing keys are unchanged. |
+| PVN-516 | New API keys require an explicit scope selection. Review expiration, warning and last use. The form defaults to 30 days. Existing keys are unchanged. Confirm the prefix before revoking a key. Cancellation sends no request. |
 | PVN-1010 | Subscription scripts use a separate nonce on each response. Check QR, copy, download and keyboard behavior. |
 | PVN-404 | Operations shows disk warnings at 80% and 90%. Growth estimates need at least 24 hours in the same process. With remote PostgreSQL, disk figures cover the panel host only. Daily history rows are an estimate at 48 samples per account. |
 | PVN-442 | Review process memory, error counts and p95/p99 latency over up to 2,048 samples per category. A restart resets these measurements. |
@@ -61,6 +61,10 @@ python scripts/pvnetwork_artifacts.py verify "$ARTIFACT" "$ARTIFACT.amd64.cdx.js
 
 Use a separate release signer and the actual target architecture. The signed CycloneDX inventory identifies locked Python and JavaScript dependencies, artifact digest, version and CPU. It does not enumerate every system package on the host. Verify the inventory and its `.sig` on a matching CPU. The independently trusted bootstrap can enforce verification using an absolute public `PVNETWORK_SIGNING_KEYRING` and full `PVNETWORK_SIGNER_FINGERPRINT` together. Only enable this for releases with matching published signatures. Existing public assets remain unchanged.
 
+## Local acceptance evidence
+
+In an isolated HTTPS panel with two browser contexts, the actual login, session listing, single-device revocation, reload, logout, key creation and revocation endpoints passed. The diagnostic download contained aggregate measurements only. Unrelated dashboard calls were simulated. In a separate PostgreSQL 16 rehearsal, a 10,000-row fixture with duplicates and nulls matched the previous fingerprint format and a native dump restored into a separate database. A local Nginx fixture served the new test certificate only after a successful reload.
+
 ## Measurements and limits
 
-A local 270.1 MiB SQLite fixture with 61,440 synthetic rows used 30.6 MiB peak process RSS for the fingerprint and verified copy exercise. On the local browser fixture, compressed JavaScript was 157,121 bytes at login and 181,021 bytes for Users. Repeated visits transferred zero script bytes with that cache policy. These measurements depend on workload, hardware and cache policy. They do not measure production traffic. Check the latest commit's tests and independent acceptance evidence before promoting any item.
+A local 270.1 MiB SQLite fixture with 61,440 synthetic rows used 30.6 MiB peak process RSS for the fingerprint and verified copy exercise. On the local browser fixture, compressed JavaScript was 157,270 bytes at login and 181,173 bytes for Users. Repeated visits transferred zero script bytes with that cache policy. These measurements depend on workload, hardware and cache policy. They do not measure production traffic. Check the latest commit's tests and independent acceptance evidence before promoting any item.
