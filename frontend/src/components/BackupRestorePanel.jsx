@@ -13,6 +13,7 @@ import apiClient from '../services/api';
 import { useTranslation } from 'react-i18next';
 
 
+const uploadLimit = 240 * 1024 * 1024;
 const delay = (milliseconds) => new Promise((resolve) => {
   window.setTimeout(resolve, milliseconds);
 });
@@ -21,7 +22,7 @@ const delay = (milliseconds) => new Promise((resolve) => {
 const formatBytes = (value) => {
   const bytes = Number(value || 0);
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
   const index = Math.min(
     Math.floor(Math.log(bytes) / Math.log(1024)),
     units.length - 1,
@@ -38,6 +39,9 @@ export default function BackupRestorePanel() {
   const [downloading, setDownloading] = useState('');
   const [restoring, setRestoring] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
+  const [freeBytes, setFreeBytes] = useState(null);
+  const invalidFile = selectedFile && (!selectedFile.size || selectedFile.size > uploadLimit
+    || (Number.isFinite(freeBytes) && selectedFile.size > freeBytes));
   const [confirmation, setConfirmation] = useState('');
   const [savedDays, setSavedDays] = useState(null);
   const [draftDays, setDraftDays] = useState(null);
@@ -77,6 +81,7 @@ export default function BackupRestorePanel() {
       const revision = daysRevision.current;
       const response = await apiClient.get('/backups/', { params: { summary: true }, timeout: 30000 });
       if (alive.current) {
+        setFreeBytes(response.data?.data?.upload_free_bytes ?? null);
         setBackups(response.data?.data?.backups || []);
         const days = response.data?.data?.backup_retention_days;
         if (revision === daysRevision.current && Number.isInteger(days)) setSavedDays(days);
@@ -194,6 +199,7 @@ export default function BackupRestorePanel() {
       setError(t('backup.fileRequired', 'ابتدا فایل بکاپ را انتخاب کنید.'));
       return;
     }
+    if (invalidFile) return;
     if (confirmation.trim() !== 'RESTORE') {
       setError(t('backup.confirmRequired', 'برای تأیید، عبارت RESTORE را دقیق وارد کنید.'));
       return;
@@ -389,13 +395,20 @@ export default function BackupRestorePanel() {
             aria-label={t('backup.restoreTitle', 'Restore from file')}
             accept=".tar.gz,.tgz,application/gzip"
             disabled={restoring}
-            onChange={(event) => setSelectedFile(event.target.files?.[0] || null)}
+            aria-describedby="upload-preflight"
+            onChange={(event) => { setSelectedFile(event.target.files?.[0] || null); setConfirmation(''); }}
           />
+          <p role="status" id="upload-preflight">
+            {t('backup.uploadSize')} <bdi>{formatBytes(selectedFile?.size)} / 240 MiB</bdi>
+            {Number.isFinite(freeBytes) && <> · {t('backup.free')} <bdi>{formatBytes(freeBytes)}</bdi></>}
+            {invalidFile && <strong> · {t('backup.sizeError')}</strong>}
+          </p>
           <input
             className="ov-backup-input"
             type="text"
             dir="ltr"
             autoComplete="off"
+            aria-label={t('backup.restorePlaceholder')}
             placeholder={t('backup.restorePlaceholder', 'برای تأیید بنویسید: RESTORE')}
             value={confirmation}
             disabled={restoring}
@@ -404,7 +417,7 @@ export default function BackupRestorePanel() {
           <button
             type="button"
             className="ov-backup-button danger"
-            disabled={restoring || !selectedFile || confirmation.trim() !== 'RESTORE'}
+            disabled={restoring || !selectedFile || invalidFile || confirmation.trim() !== 'RESTORE'}
             onClick={restoreBackup}
           >
             <FiUploadCloud /> {restoring ? t('backup.restoring', 'در حال بازیابی…') : t('backup.restoreStart', 'شروع بازیابی')}

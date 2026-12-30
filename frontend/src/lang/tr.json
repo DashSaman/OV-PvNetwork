@@ -1,4 +1,7 @@
 {
+  "backup.uploadSize": "Upload size / limit",
+  "backup.free": "Free space for upload",
+  "backup.sizeError": "Choose a non-empty file within both limits.",
   "otpOrRecovery": "Doğrulama veya kurtarma kodu (etkinse)",
   "loginLimited": "Çok fazla deneme. Bir dakika sonra tekrar deneyin.",
   "loginUnavailable": "Oturum açılamıyor. Bağlantınızı kontrol edip yeniden deneyin.",

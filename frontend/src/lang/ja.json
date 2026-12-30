@@ -1,4 +1,7 @@
 {
+  "backup.uploadSize": "Upload size / limit",
+  "backup.free": "Free space for upload",
+  "backup.sizeError": "Choose a non-empty file within both limits.",
   "otpOrRecovery": "認証コードまたはリカバリーコード（有効な場合）",
   "loginLimited": "試行回数が多すぎます。1 分後に再試行してください。",
   "loginUnavailable": "ログインできません。接続を確認して再試行してください。",

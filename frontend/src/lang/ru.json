@@ -1,4 +1,7 @@
 {
+  "backup.uploadSize": "Upload size / limit",
+  "backup.free": "Free space for upload",
+  "backup.sizeError": "Choose a non-empty file within both limits.",
   "otpOrRecovery": "Код аутентификации или восстановления (если включено)",
   "loginLimited": "Слишком много попыток. Повторите через минуту.",
   "loginUnavailable": "Войти не удалось. Проверьте соединение и повторите попытку.",

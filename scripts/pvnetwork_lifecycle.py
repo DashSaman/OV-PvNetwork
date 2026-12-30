@@ -2,6 +2,7 @@
 """Verified native snapshots and serial staged lifecycle operations."""
 import argparse
 import base64
+from contextlib import closing
 import datetime
 import hashlib
 import json
@@ -95,10 +96,44 @@ def canonical(value):
     return json.dumps(value,sort_keys=True,separators=(',',':'),default=encode)
 
 
+def row_fingerprint(rows, *, buffer_bytes=1024**2):
+    """Preserve the exact sorted-JSON format, including duplicate and empty rows."""
+    digest = hashlib.sha256()
+    buffered, size, count = [], 0, 0
+    spill = None
+    try:
+        for row in rows:
+            value = canonical(tuple(row)).encode()
+            if spill is None:
+                size += len(value) + 48
+                if size > buffer_bytes:
+                    # SQLite's unnamed temporary database is private and deleted on close.
+                    spill = sqlite3.connect('')
+                    spill.execute('PRAGMA cache_size=-2048')
+                    spill.execute('PRAGMA journal_mode=OFF')
+                    spill.execute('CREATE TABLE entries (v BLOB, n INTEGER, PRIMARY KEY(v,n)) WITHOUT ROWID')
+                    spill.executemany('INSERT INTO entries VALUES (?,?)', ((v,i) for i,v in enumerate(buffered)))
+                    buffered.clear()
+            if spill is None:
+                buffered.append(value)
+            else:
+                spill.execute('INSERT INTO entries VALUES (?,?)', (value, count))
+            count += 1
+        ordered = (r[0] for r in spill.execute('SELECT v FROM entries ORDER BY v,n')) if spill is not None else sorted(buffered)
+        for i, value in enumerate(ordered):
+            if i:
+                digest.update(b'\n')
+            digest.update(value)
+        return {'count': count, 'rows_sha256': digest.hexdigest()}
+    finally:
+        if spill is not None:
+            spill.close()
+
+
 def sqlite_fingerprint(path):
     path=Path(path).resolve()
     uri='file:'+urllib.parse.quote(str(path),safe='/')+'?mode=ro'
-    with sqlite3.connect(uri,uri=True) as db:
+    with closing(sqlite3.connect(uri,uri=True)) as db:
         if db.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise ValueError('SQLite integrity failed')
         if db.execute('PRAGMA foreign_key_check').fetchone():raise ValueError('SQLite foreign-key integrity failed')
         tables={}
@@ -107,8 +142,7 @@ def sqlite_fingerprint(path):
             quoted='"'+name.replace('"','""')+'"'
             # Catalog identifiers are fully quoted/escaped; values are not SQL.
             cursor=db.execute('SELECT * FROM '+quoted)  # nosec B608
-            rows=sorted(canonical(row) for row in cursor.fetchall())
-            tables[name]={'columns':[x[0] for x in cursor.description], 'count':len(rows),'rows_sha256':hashlib.sha256('\n'.join(rows).encode()).hexdigest()}
+            tables[name]={'columns':[x[0] for x in cursor.description], **row_fingerprint(cursor)}
         return tables
 
 
@@ -361,9 +395,9 @@ def postgres_fingerprint(url):
             for name in sorted(inspect(connection).get_table_names()):
                 q='"'+name.replace('"','""')+'"'
                 # SQLAlchemy-inspected catalog identifiers are quoted/escaped.
-                rows=connection.execute(text('SELECT * FROM '+q))  # nosec B608
-                columns=list(rows.keys());values=sorted(canonical(tuple(row)) for row in rows)
-                result[name]={'columns':columns,'count':len(values),'rows_sha256':hashlib.sha256('\n'.join(values).encode()).hexdigest()}
+                query=text('SELECT * FROM '+q).execution_options(yield_per=256)  # nosec B608
+                with connection.execute(query) as rows:
+                    result[name]={'columns':list(rows.keys()), **row_fingerprint(rows)}
     finally:engine.dispose()
     return result
 

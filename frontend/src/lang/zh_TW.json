@@ -1,4 +1,7 @@
 {
+  "backup.uploadSize": "Upload size / limit",
+  "backup.free": "Free space for upload",
+  "backup.sizeError": "Choose a non-empty file within both limits.",
   "otpOrRecovery": "驗證碼或復原碼（如已啟用）",
   "loginLimited": "嘗試次數過多。請在一分鐘後再試。",
   "loginUnavailable": "無法登入。請檢查網路連線後再試。",

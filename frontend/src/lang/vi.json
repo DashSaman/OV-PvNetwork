@@ -1,4 +1,7 @@
 {
+  "backup.uploadSize": "Upload size / limit",
+  "backup.free": "Free space for upload",
+  "backup.sizeError": "Choose a non-empty file within both limits.",
   "otpOrRecovery": "Mã xác thực hoặc mã khôi phục (nếu đã bật)",
   "loginLimited": "Quá nhiều lần thử. Hãy thử lại sau một phút.",
   "loginUnavailable": "Không thể đăng nhập. Kiểm tra kết nối và thử lại.",

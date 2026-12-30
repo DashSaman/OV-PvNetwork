@@ -1,4 +1,7 @@
 {
+  "backup.uploadSize": "Upload size / limit",
+  "backup.free": "Free space for upload",
+  "backup.sizeError": "Choose a non-empty file within both limits.",
   "otpOrRecovery": "Código de autenticación o recuperación (si se activó)",
   "loginLimited": "Demasiados intentos. Espera un minuto.",
   "loginUnavailable": "No se puede iniciar sesión. Revisa tu conexión e inténtalo de nuevo.",

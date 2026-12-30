@@ -1,4 +1,7 @@
 {
+  "backup.uploadSize": "Upload size / limit",
+  "backup.free": "Free space for upload",
+  "backup.sizeError": "Choose a non-empty file within both limits.",
   "otpOrRecovery": "رمز المصادقة أو الاسترداد (إذا كان مفعلا)",
   "loginLimited": "محاولات كثيرة. حاول بعد دقيقة.",
   "loginUnavailable": "تعذر تسجيل الدخول. تحقق من اتصالك وحاول مجددا.",

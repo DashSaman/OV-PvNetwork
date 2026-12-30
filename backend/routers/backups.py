@@ -5,6 +5,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -38,6 +39,16 @@ _backup_lock = asyncio.Lock()
 # Only the native backup command owns retention, under its operation lock.
 # The list endpoint never prunes, creates directories or changes recovery state.
 PAYLOADS = ("database.dump", "env", "source.tar.gz", "runtime.tar.gz", "database-rehearsal.json")
+
+
+def upload_free_bytes():
+    location = next((p for p in (JOB_ROOT, *JOB_ROOT.parents) if p.is_dir()), None)
+    if location is None:
+        return None
+    try:
+        return shutil.disk_usage(location).free
+    except OSError:
+        return None
 
 
 def _backup_directory(backup_id: str) -> Path:
@@ -213,6 +224,7 @@ async def list_backups(user: dict = Depends(get_current_user), db: Session = Dep
     rows = await asyncio.to_thread(read_rows)
     data = {"backups": rows}
     if summary:
+        data["upload_free_bytes"] = await asyncio.to_thread(upload_free_bytes)
         settings = db.get(SecuritySettings, 1)
         data["backup_retention_days"] = settings.backup_retention_days if settings else 10
     return ResponseModel(success=True, msg="Backups loaded", data=data)
@@ -314,6 +326,12 @@ async def restore_backup(
     if not (filename.endswith(".tar.gz") or filename.endswith(".tgz")):
         raise HTTPException(status_code=422, detail="Only .tar.gz backup files are accepted")
 
+    if file.size is not None:
+        if file.size > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="Backup file is too large")
+        available = await asyncio.to_thread(upload_free_bytes)
+        if available is not None and file.size > available:
+            raise HTTPException(status_code=507, detail="Insufficient space for upload")
     job_id = secrets.token_hex(12)
     job_directory = JOB_ROOT / job_id
     job_directory.mkdir(mode=0o700, parents=True, exist_ok=False)
