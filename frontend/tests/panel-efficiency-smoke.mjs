@@ -1,18 +1,31 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { baseUrl, demoUser, demoToken, responseFor } from './accessibility-fixtures.mjs';
+import { renderedText } from './rendered-contrast.mjs';
 
 const browser = await chromium.launch({ headless: true });
 const faults = [];
 const ok = data => ({ success: true, data });
 const fixtureCode = '0123456789-abcdef0123';
+async function checkAlertContrast(page) {
+  const alert = page.getByRole('alert').first();
+  await alert.scrollIntoViewIfNeeded();
+  const message = (await alert.innerText()).trim().slice(0, 60);
+  const samples = (await renderedText(page)).filter(item =>
+    item.selector === 'p.error-message' && item.text.startsWith(message));
+  assert.ok(message && samples.length, 'Expected a visible error message');
+  for (const sample of samples) {
+    assert.ok(!sample.manual && sample.ratio >= 4.5, 'Error message contrast ' + sample.ratio);
+  }
+}
 const watch = page => {
   page.on('pageerror', error => faults.push(error.message));
   page.setDefaultTimeout(7500);
 };
 
-async function login() {
+async function login(theme) {
   const page = await browser.newPage({ viewport: { width: 360, height: 780 }, hasTouch: true });
+  await page.addInitScript(value => localStorage.setItem('ov-dashboard-theme', value), theme);
   watch(page);
   const credentials = [];
   let release;
@@ -40,6 +53,7 @@ async function login() {
   await page.fill('#otp', '۰۱۲۳۴۵');
   await page.press('#otp', 'Enter');
   await page.getByRole('alert').filter({ hasText: /recovery/i }).waitFor();
+  await checkAlertContrast(page);
   assert.deepEqual(credentials, [fixtureCode, '012345']);
   assert.ok(!(await page.evaluate(() => performance.getEntriesByType('resource').some(
     item => /\/(UserManagement|DashboardHome|NodeManagement|ar|zh_CN)-[^/]+\.js/.test(item.name)
@@ -109,6 +123,7 @@ async function panel() {
   await page.getByText('fixture-1', { exact: true }).first().waitFor();
   await page.evaluate(() => { window.tick(1000); window.tick(1000); window.tick(30000); });
   await page.getByRole('alert').first().waitFor();
+  await checkAlertContrast(page);
   assert.equal(presence, 1);
   assert.ok(await page.getByText('fixture-1', { exact: true }).first().isVisible());
   assert.doesNotMatch(await page.innerText('body'), /private-test-field|\[object Object\]/);
@@ -154,6 +169,7 @@ async function firstList() {
   const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
   watch(page);
   await page.addInitScript(token => {
+    localStorage.setItem('ov-dashboard-theme', 'light');
     localStorage.setItem('authToken', token);
     localStorage.setItem('userRole', 'main_admin');
     localStorage.setItem('pvnetwork_language', 'en');
@@ -178,6 +194,7 @@ async function firstList() {
   assert.ok(await view.getByRole('status').isVisible());
   release();
   await view.getByRole('alert').waitFor();
+  await checkAlertContrast(page);
   assert.equal(await empty.count(), 0);
   assert.equal(await view.locator('.stats-grid').count(), 0);
   await view.getByRole('button', { name: /retry/i }).click();
@@ -208,7 +225,8 @@ async function unavailableRoute() {
 }
 
 try {
-  await login();
+  await login('dark');
+  await login('light');
   await firstList();
   await panel();
   await unavailableRoute();

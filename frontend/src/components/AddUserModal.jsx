@@ -30,7 +30,17 @@ const AddUserModal = ({
   // PVN-1011: live Router-capability probe for the selected nodes.
   const [routerReadiness, setRouterReadiness] = useState({ checking: false, ready: [], failed: [] });
   const [routerResults, setRouterResults] = useState(null);
-  const [selectedNodeIds, setSelectedNodeIds] = useState([]);
+  // Use the current eligible set even on the first render after a slow fetch.
+  // Once edited, a refresh must not silently add nodes to the user's selection.
+  const [chosenNodeIds, setChosenNodeIds] = useState(null);
+  const availableNodeIds = (nodes || [])
+    .filter(node => node.status && !node.drain && !node.maintenance)
+    .map(node => Number(node.id));
+  const eligible = new Set(availableNodeIds);
+  const selectedNodeIds = chosenNodeIds === null
+    ? availableNodeIds
+    : chosenNodeIds.filter(id => eligible.has(id));
+  const selected = new Set(selectedNodeIds);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const { t } = useTranslation();
@@ -38,14 +48,6 @@ const AddUserModal = ({
   useEffect(() => {
     setAnyConnectEnabled(Boolean(anyConnectDefaultEnabled));
   }, [anyConnectDefaultEnabled]);
-
-  useEffect(() => {
-    setSelectedNodeIds(
-      (nodes || [])
-        .filter(node => node.status && !node.drain && !node.maintenance)
-        .map(node => Number(node.id))
-    );
-  }, [nodes]);
 
   // PVNETWORK_CREATE_USER_ROUTER_CREDENTIALS_V1
   const provisionRouterCredentials = async (userUuid, nodeNameById) => {
@@ -86,11 +88,12 @@ const AddUserModal = ({
   const toggleNode = node => {
     if (!node.status || node.drain || node.maintenance) return;
     const nodeId = Number(node.id);
-    setSelectedNodeIds(current =>
-      current.includes(nodeId)
+    setChosenNodeIds(previous => {
+      const current = previous === null ? availableNodeIds : previous.filter(id => eligible.has(id));
+      return current.includes(nodeId)
         ? current.filter(item => item !== nodeId)
-        : [...current, nodeId].sort((a, b) => a - b)
-    );
+        : [...current, nodeId].sort((a, b) => a - b);
+    });
   };
 
   const numericTraffic = Number(totalTraffic || 0);
@@ -390,7 +393,7 @@ const AddUserModal = ({
             ) : sortedNodes.map(node => {
               const nodeId = Number(node.id);
               const unavailable = !node.status || node.drain || node.maintenance;
-              const checked = selectedNodeIds.includes(nodeId);
+              const checked = selected.has(nodeId);
               return (
                 <label
                   key={nodeId}

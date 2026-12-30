@@ -4,6 +4,8 @@
 
 ## Current release validation
 
+- `PVN-1056` / `v1.0.68` is under review. Work covers smaller initial downloads, fewer repeated reads, reliable node selection and read-only backup listing. [Candidate scope](docs/RELEASE-NOTES-v1.0.68.md) · [راهنمای تصویری](docs/UI-GUIDE.fa.md#candidate-68). Published installer pin stays at v1.0.67.
+
 - `v1.0.57` / `PVN-1041` — verified public QA: dialog/menu keyboard focus, labels/headings/skip/alerts, reduced motion and light/focus/menu contrast.228 axe scans and all6 public x86/ARM native guests PASS; manual accessibility/ACME/external-VPS and Production gates remain. [Evidence](docs/VALIDATION-v1.0.57.md).
 
 - `v1.0.56` / `PVN-1040` — verified public QA: persist a syntax-checked Nginx graceful-reload hook for automatic renewal of newly issued installer-managed ACME certificates. Existing lineages are not rewritten. [Scope, tests and remaining gates](docs/VALIDATION-v1.0.56.md).
