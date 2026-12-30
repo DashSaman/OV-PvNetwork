@@ -36,15 +36,30 @@ try {
     send(result);
     return authenticatorId;
   };
-  const signIn = async () => {
+  const signIn = async ({ cancelFirst = false } = {}) => {
+    const challenge = await next();
+    if (cancelFirst) {
+      const state = await page.evaluate(async options => {
+        const controller = new AbortController();
+        const request = navigator.credentials.get({
+          publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options),
+          signal: controller.signal,
+        });
+        controller.abort();
+        return request.then(() => 'unexpected credential', error => error.name);
+      }, challenge);
+      assert.equal(state, 'AbortError');
+      send({ cancelled: true });
+      assert.deepEqual(await next(), { issued: false });
+    }
     const assertion = await page.evaluate(async options => (await navigator.credentials.get({
       publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options),
-    })).toJSON(), await next());
+    })).toJSON(), cancelFirst ? await next() : challenge);
     send(assertion);
     assert.deepEqual(await next(), { verified: true, read: 200, write: 403, settings: 403 });
   };
   const authenticatorId = await enroll();
-  await signIn();
+  await signIn({ cancelFirst: true });
   await signIn();
   await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });
   assert.deepEqual(await next(), { recovered: true, reused: false, oldSession: 401 });
@@ -53,7 +68,7 @@ try {
   assert.deepEqual(await next(), { enrolled: false, revokedSession: 401 });
   await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: replacement });
   assert.equal((await done)[0], 0);
-  console.log('Passkey pilot passed: 3 sign-ins, read-only scope, single-use recovery, replacement and revocation.');
+  console.log('Passkey pilot passed: cancellation, 3 sign-ins, read-only scope, single-use recovery, replacement and revocation.');
 } finally {
   verifier.kill();
   await browser.close();

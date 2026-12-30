@@ -124,7 +124,7 @@ class Guest(paramiko.ServerInterface):
 
 @unittest.skipUnless(os.name == "posix", "private POSIX trust storage")
 class PanelLoopbackTests(unittest.TestCase):
-    def exercise(self, healthy):
+    def exercise(self, healthy, *, wrong_certificate=False):
         with ExitStack() as stack:
             root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
             engine = create_engine("sqlite:///" + str(root / "test.db"))
@@ -140,6 +140,9 @@ class PanelLoopbackTests(unittest.TestCase):
             stack.enter_context(patch.object(node, "_sync_existing_assignments_to_node", return_value={"attempted": 0}))
             stack.enter_context(patch.dict(os.environ, NO_PROXY=HOST, no_proxy=HOST))
             context, pem = endpoint_certificate(root)
+            if wrong_certificate:
+                # The certificate offered by the HTTPS endpoint differs from the SSH receipt.
+                context, _ = endpoint_certificate(root)
             host_key = paramiko.RSAKey.generate(2048)
             guest = Guest(secrets.token_urlsafe(24), pem)
             guest.bundle = deploy.build_native_node_bundle()[0]
@@ -158,7 +161,7 @@ class PanelLoopbackTests(unittest.TestCase):
                     valid = (self.path == "/sync/status" and self.headers.get("key") == guest.api_key
                              and self.headers.get("api-key") == guest.api_key and body["set_new_setting"] is False)
                     checks.append(valid)
-                    self.send_response(200 if valid and healthy else 503)
+                    self.send_response(200 if valid and (healthy or wrong_certificate) else 503)
                     self.end_headers()
                     self.wfile.write(b'{"success": true}')
 
@@ -195,7 +198,7 @@ class PanelLoopbackTests(unittest.TestCase):
             self.assertEqual(guest.errors, [])
             self.assertEqual(guest.actions, ["install", "finalize" if healthy else "rollback"])
             self.assertEqual(guest.authenticated, 2)
-            self.assertEqual(checks, [True])
+            self.assertEqual(checks, [] if wrong_certificate else [True])
             self.assertFalse(deploy_probe.matches(guest.api_key, guest.nonce))
             self.assertEqual(journal.json()["data"]["state"], "succeeded" if healthy else "failed")
             with session() as db:
@@ -206,3 +209,6 @@ class PanelLoopbackTests(unittest.TestCase):
 
     def test_pinned_ssh_rollback_after_https_failure(self):
         self.exercise(False)
+
+    def test_untrusted_https_endpoint_receives_no_key_and_triggers_rollback(self):
+        self.exercise(False, wrong_certificate=True)

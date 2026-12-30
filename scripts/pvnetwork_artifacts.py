@@ -2,6 +2,7 @@
 """Offline signed release inventory and signed, encrypted native backup transport."""
 import argparse
 from contextlib import contextmanager
+import ctypes
 import json
 import os
 from pathlib import Path
@@ -47,6 +48,25 @@ def publish(file, output):
     with file.open("rb") as stream:
         os.fsync(stream.fileno())
     os.link(file, output)
+    fsync_directory(output.parent)
+
+
+def publish_recovery(staged, output):
+    """Make the complete, durable directory visible without replacing a concurrent recovery."""
+    rename = getattr(ctypes.CDLL(None, use_errno=True), "renameat2", None)
+    if rename is None:
+        raise RuntimeError("Atomic recovery requires Linux renameat2 with RENAME_NOREPLACE")
+    rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+    rename.restype = ctypes.c_int
+    for file in staged.iterdir():
+        file.chmod(0o600)
+        with file.open("rb") as stream:
+            os.fsync(stream.fileno())
+    fsync_directory(staged)
+    at_fdcwd, noreplace = -100, 1
+    if rename(at_fdcwd, os.fsencode(staged), at_fdcwd, os.fsencode(output), noreplace) != 0:
+        err = ctypes.get_errno()
+        raise OSError(err, os.strerror(err), output)
     fsync_directory(output.parent)
 
 
@@ -187,10 +207,7 @@ def recover(sealed, output, signer, *, rehearse_postgres=False, rehearse_fields=
                                           rehearse_fields=rehearse_fields)
         elif info["database_backend"] != "postgresql":
             raise ValueError("Unknown backup format")
-        output.mkdir(mode=0o700)
-        for file in extracted.iterdir():
-            publish(file, output / file.name)
-        fsync_directory(output.parent)
+        publish_recovery(extracted, output)
         report = {"checksums": True, "sqlite_restore": info["database_backend"] == "sqlite",
                   "postgres_restore": rehearse_postgres}
         if counts is not None:

@@ -74,6 +74,8 @@ Before implementation, record the task and target release here **and commit/push
 
 #### Review queue following PVN-1056
 
+2026-12-30 · The [panel deployment of the base](docs/DEPLOYMENT-v1.0.68.md) excluded this queue. Tests in this review now cover legacy and independent field keys (PVN-518), interrupted and concurrent recovery (PVN-521), rollback on certificate mismatch (PVN-809), cancelled browser authentication (PVN-504) and dual-target inventory checks (PVN-824). The deployed login was checked in Persian and English with forced colors and reduced motion (PVN-938). Independent acceptance remains open for all six.
+
 This branch stages independent proposals on the unmerged 1.0.68 candidate. Review each task separately and cut only one patch per accepted task, in order. The build identifier stays at the base version during evaluation. This branch is not an installable release. No deployment, live migration, credential replacement, external upload, signing with release keys or production cleanup is authorized by this queue.
 
 Draft #94 records implementation, isolated checks, operational limits and remaining live checks in [English](docs/REVIEW-1056.md) and [فارسی](docs/REVIEW-1056.fa.md). The isolated Linux suite on ad988b6 ran 829 tests with 88 environment skips and no failures. The 1.0.67 round trip and a 270.1 MiB SQLite recovery used synthetic data. All entries remain under review.

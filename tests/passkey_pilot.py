@@ -43,14 +43,19 @@ def enroll(account):
     )
 
 
-def authenticate(registered):
+def authenticate(registered, *, expect_cancel=False):
     options = generate_authentication_options(
         rp_id=RP, user_verification=REQUIRED,
         allow_credentials=[PublicKeyCredentialDescriptor(id=registered.credential_id)],
     )
     send(json.loads(options_to_json(options)))
+    response = receive()
+    if expect_cancel:
+        if response != {"cancelled": True}:
+            raise ValueError("Expected a cancelled challenge")
+        return
     authenticated = verify_authentication_response(
-        credential=receive(), expected_challenge=options.challenge, expected_origin=ORIGIN,
+        credential=response, expected_challenge=options.challenge, expected_origin=ORIGIN,
         expected_rp_id=RP, credential_public_key=registered.credential_public_key,
         credential_current_sign_count=registered.sign_count, require_user_verification=True,
     )
@@ -103,6 +108,9 @@ async def pilot():
                 if credential.credential_id == previous:
                     raise ValueError("Expected a replacement credential")
                 grant = None
+                if round_number == 0:
+                    authenticate(credential, expect_cancel=True)
+                    send({"issued": db.query(ApiToken).count() != 0})
                 for _ in range(sign_ins):
                     authenticate(credential)
                     if grant is None:
