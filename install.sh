@@ -26,6 +26,36 @@ HASH="$(awk 'NF==2 {print $1}' "$TMP/checksum")"
 [[ "$HASH" =~ ^[a-fA-F0-9]{64}$ && "$(wc -l < "$TMP/checksum")" -eq 1 ]] || { echo '[PVNetwork] malformed release checksum' >&2; exit 3; }
 printf '%s  %s\n' "$HASH" "$ASSET" > "$TMP/expected.sha256"
 (cd "$TMP" && sha256sum -c --strict expected.sha256) || exit 3
+# Opt-in until signed manifests and independently provisioned trust roots exist for every target.
+if [[ -n "${PVNETWORK_SIGNING_KEYRING:-}" || -n "${PVNETWORK_SIGNER_FINGERPRINT:-}" ]]; then
+  [[ "${PVNETWORK_SIGNING_KEYRING:-}" == /* && -f "${PVNETWORK_SIGNING_KEYRING:-}" &&
+     "${PVNETWORK_SIGNER_FINGERPRINT:-}" =~ ^([a-fA-F0-9]{40}|[a-fA-F0-9]{64})$ ]] || exit 3
+  command -v gpgv >/dev/null || exit 3
+  case "$(uname -m)" in
+    x86_64) ARCH=amd64 ;;
+    aarch64) ARCH=arm64 ;;
+    *) echo '[PVNetwork] unsupported signed release target' >&2; exit 3 ;;
+  esac
+  SBOM="$URL.$ARCH.cdx.json"
+  curl -fsSL --max-filesize 4194304 --max-time 60 "$SBOM" -o "$TMP/inventory"
+  curl -fsSL --max-filesize 65536 --max-time 60 "$SBOM.sig" -o "$TMP/signature"
+  gpgv --keyring "$PVNETWORK_SIGNING_KEYRING" --status-fd 1 "$TMP/signature" "$TMP/inventory" > "$TMP/status" || exit 3
+  python3 - "$TMP" "$ASSET" "${REF#v}" "$ARCH" "$HASH" "$PVNETWORK_SIGNER_FINGERPRINT" <<'PY'
+import json, pathlib, sys
+root, name, version, arch, digest, signer = sys.argv[1:]
+root = pathlib.Path(root)
+keys = [line.split() for line in (root / 'status').read_text().splitlines() if line.startswith('[GNUPG:] VALIDSIG ')]
+if len(keys) != 1 or signer.upper() not in (keys[0][2], keys[0][-1]):
+    raise SystemExit('unexpected release signer')
+doc = json.loads((root / 'inventory').read_bytes())
+asset = doc['metadata']['component']
+if (doc.get('bomFormat') != 'CycloneDX' or not doc.get('components')
+        or asset.get('name') != name or asset.get('version') != version
+        or asset.get('hashes') != [{'alg': 'SHA-256', 'content': digest.lower()}]
+        or asset.get('properties') != [{'name': 'pvnetwork:target', 'value': arch}]):
+    raise SystemExit('signed release identity mismatch')
+PY
+fi
 python3 - "$TMP/$ASSET" "$TMP/src" "${REF#v}" <<'PY'
 import json, pathlib, sys, tarfile
 archive,destination,version=sys.argv[1:]

@@ -40,6 +40,53 @@ class ArtifactTests(unittest.TestCase):
         return next(line.split(":")[9] for line in self.command(home, "--with-colons", "--list-keys")
                     .decode().splitlines() if line.startswith("fpr:"))
 
+    @unittest.skipUnless(shutil.which("gpgv") and shutil.which("bash"), "Linux bootstrap tools")
+    def test_signed_installer_refuses_a_mismatched_pin_before_extraction(self):
+        import io
+        import platform
+        import tarfile
+        project = Path(__file__).resolve().parents[1]
+        version = (project / "VERSION").read_text().strip()
+        artifact = self.root / ("pvnetwork-panel-v" + version + ".tar.gz")
+        with tarfile.open(artifact, "w:gz") as tar:
+            metadata = json.dumps({"version": version})
+            for name, value in {"VERSION": version, "manifest.json": metadata, "frontend/package.json": metadata,
+                                "main.py": "# synthetic", "install-local.sh": 'printf ok > "$MARKER"'}.items():
+                item = tarfile.TarInfo("release/" + name)
+                item.size = len(value)
+                tar.addfile(item, io.BytesIO(value.encode()))
+        pin = self.root / "trusted.gpg"
+        pin.write_bytes(self.command(self.sender, "--export", self.signer))
+        arch = {"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine())
+        if not arch:
+            self.skipTest("No test inventory for this architecture")
+        with patch.dict(os.environ, GNUPGHOME=str(self.sender)):
+            artifacts.attest(project, artifact, self.root / "manifest", self.signer, arch)
+        marker = self.root / "invoked"
+        (self.root / "checksum").write_text(sha256(artifact) + "  " + artifact.name + "\n")
+        curl = self.root / "curl"
+        curl.write_text("""#!/usr/bin/env python3
+from pathlib import Path
+import shutil, os, sys
+url = next(arg for arg in sys.argv if arg.startswith("https://"))
+root = Path(__file__).resolve().parent
+name = "checksum" if url.endswith(".sha256") else "manifest.sig" if url.endswith(".sig") else "manifest" if url.endswith(".json") else os.environ["ASSET_NAME"]
+shutil.copyfile(root / name, sys.argv[sys.argv.index("-o") + 1])
+""")
+        curl.chmod(0o700)
+        args = ["bash", str(project / "install.sh")]
+        if os.geteuid() != 0:
+            if not shutil.which("unshare") or subprocess.run(["unshare", "-Ur", "true"], capture_output=True).returncode:
+                self.skipTest("Unprivileged user namespaces unavailable")
+            args = ["unshare", "-Ur", "--", *args]
+        for signer, success in ((self.recipient, False), (self.signer, True)):
+            env = dict(os.environ, PVNETWORK_SIGNING_KEYRING=str(pin), PVNETWORK_SIGNER_FINGERPRINT=signer,
+                       ASSET_NAME=artifact.name, MARKER=str(marker), PVNETWORK_REF="v" + version,
+                       PATH=str(self.root) + os.pathsep + os.environ["PATH"], GNUPGHOME=str(self.receiver))
+            result = subprocess.run(args, env=env, capture_output=True, timeout=30)
+            self.assertEqual(result.returncode == 0, success, result.stderr)
+            self.assertEqual(marker.exists(), success)
+
     def test_isolated_recovery_and_signed_inventory(self):
         source, target = self.root / "backup", self.root / "recovered"
         source.mkdir(mode=0o700)
