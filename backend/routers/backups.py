@@ -386,6 +386,11 @@ async def restore_backup(
     except HTTPException:
         archive.unlink(missing_ok=True)
         raise
+    except OSError as exc:
+        # Keep a staged job intact if the worker has already been submitted.
+        if not (job_directory / "job.json").exists():
+            archive.unlink(missing_ok=True)
+        raise HTTPException(status_code=503, detail="Unable to stage restore upload") from exc
     finally:
         await file.close()
 
