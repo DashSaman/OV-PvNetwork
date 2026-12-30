@@ -767,6 +767,16 @@ def schema_compatible_with_previous(previous_head, current_head):
     return previous_head==current_head or (previous_head,current_head)==('h0a1b2c3d4e5','i1b2c3d4e5f6')
 
 
+def check_sqlite_ids(stage, snapshot):
+    checker = Path(stage) / "scripts/pvnetwork_sqlite_ids.py"
+    if not checker.is_file():
+        raise ValueError("Candidate lacks the SQLite ID preflight")
+    try:
+        run([Path(stage) / ".venv/bin/python", checker, snapshot])
+    except (RuntimeError, subprocess.CalledProcessError) as exc:
+        raise ValueError("SQLite ID check failed. Review the offline backup with pvnetwork_sqlite_ids.py before upgrading.") from exc
+
+
 def migration_plan(stage, environment):
     stage=Path(stage)
     old=_db_head(environment);new=_schema_head(stage,environment)
@@ -882,6 +892,7 @@ def update(archive, checksum, target_version, *, allow_adoption=False):
         clone_cleanup=None
         if dburl.get_backend_name()=='sqlite':
             clone=stage/'data/canary.db';info=verify_backup_files(backup)
+            check_sqlite_ids(stage,backup/'database.dump')
             sqlite_restore(backup/'database.dump',clone,info['fingerprint']);clone_env['DATABASE_URL']='sqlite:///'+str(clone)
         else:
             target,drop,pg_env=postgres_clone(dburl,backup/'database.dump',prefix='pvnetwork_canary_',journal=transaction,record=record)
@@ -906,6 +917,8 @@ def update(archive, checksum, target_version, *, allow_adoption=False):
         # Persist BEFORE DDL. Interruption recovery retains this backwards
         # compatible table and every current customer row rather than restoring
         # an older dump. Replay is idempotent for an already-committed revision.
+        if dburl.get_backend_name()=='sqlite':
+            check_sqlite_ids(stage,final_backup/'database.dump')
         checkpoint('migrating')
         migrate_additive(stage,environment,plan)
         checkpoint('migrated')
