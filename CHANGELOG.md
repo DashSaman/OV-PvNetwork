@@ -1,5 +1,6 @@
 ## v1.0.68 candidate — PVN-1056
 
+- The owner-authorized panel deployment passed [recovery and live checks](docs/DEPLOYMENT-v1.0.68.md). The public installer remains pinned to v1.0.67.
 - Load routes and secondary languages on demand. Share concurrent dashboard samples, keep the last user list during interruptions and write history in a single database operation.
 - Improve two-factor sign-in and audit consistency. Separate backup retention from access controls, keep listing read-only and verify all backup payloads on export. [English](docs/RELEASE-NOTES-v1.0.68.md) / [فارسی](docs/RELEASE-NOTES-v1.0.68.fa.md)
 
