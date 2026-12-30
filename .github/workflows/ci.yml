@@ -104,6 +104,21 @@ jobs:
       - name: Unit and governance tests
         run: python3 -m unittest discover -s tests -v
 
+      - name: Native session concurrency on an isolated PostgreSQL socket
+        run: |
+          sudo apt-get install -y postgresql postgresql-client
+          export PATH="$(pg_config --bindir):$PATH"
+          for tool in initdb pg_ctl psql pg_restore; do command -v "$tool"; done
+          python3 -m unittest tests.test_session_refresh tests.test_snapshot_batch -v
+
+      - name: Compare the offline Go reader against native accounting
+        working-directory: experiments/session-reader
+        run: |
+          go vet ./...
+          go test -race -count=1 ./...
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/pvn-reader" .
+          python3 compare.py "$RUNNER_TEMP/pvn-reader"
+
       - name: Root-owned adoption fixtures in disposable runner
         # These fixtures write only private temporary files; all service commands
         # are mocked. Ownership/security checks remain strict in the installer.

@@ -7,10 +7,10 @@ import contextlib
 
 
 async def accounting_sampler():
-    from core.service.user_managment import get_users_usage
+    from core.service.user_managment import sample_user_usage
     from core.logger import logger
     while True:
-        try:await asyncio.to_thread(get_users_usage)
+        try:await asyncio.to_thread(sample_user_usage)
         except Exception:logger.warning('Durable accounting sample failed; retrying')
         await asyncio.sleep(1)
 

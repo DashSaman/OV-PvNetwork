@@ -8,6 +8,39 @@ ROOT=Path(__file__).resolve().parents[1]
 
 
 class NativeAccountingTests(TestCase):
+    def test_pending_handshakes_do_not_become_users_or_billable_sessions(self):
+        code=r'''
+import sys,tempfile,pathlib,json,sqlite3
+sys.path.insert(0,'node-agent')
+from core.service.accounting import UsageLedger,parse_status
+from core.service import user_managment as users
+with tempfile.TemporaryDirectory() as d:
+ root=pathlib.Path(d);path=root/'usage.db';ledger=UsageLedger(path)
+ pending='CLIENT_LIST,UNDEF,127.0.0.1:2000,,,1649,62,now,1'
+ connected='CLIENT_LIST,UNDEF-Lab,127.0.0.1:2000,10.44.0.2,,120,80,now,1'
+ status=root/'status'
+ users.settings.openvpn_status_file=str(status)
+ users.settings.accounting_file=None
+ for sep in (',','\t'):
+  text=(pending+'\n'+connected+'\nEND\n').replace(',',sep)
+  samples=parse_status(text,require_complete=True)
+  assert [s['name'] for s in samples]==['UNDEF-Lab'],samples
+  status.write_text(text)
+  assert users.get_users_usage().users=={'UNDEF-Lab':200}
+  ledger.observe(samples)
+ with sqlite3.connect(path) as db:
+  db.execute('INSERT INTO sessions VALUES(?,?,?,?)',('historical','UNDEF',1649,62))
+ spool=root/'spool';spool.mkdir()
+ (spool/'pending.json').write_text(json.dumps(dict(samples[0],name='UNDEF')))
+ ledger.consume_spool(spool)
+ assert not list(spool.iterdir())
+ assert ledger.totals()=={'users':{'UNDEF-Lab':200},'users_rx':{'UNDEF-Lab':120},'users_tx':{'UNDEF-Lab':80}}
+ with sqlite3.connect(path) as db:
+  assert db.execute('SELECT id FROM sessions WHERE name=?',('UNDEF',)).fetchall()==[('historical',)]
+'''
+        result=subprocess.run([sys.executable,'-c',code],cwd=ROOT,env={**os.environ,'API_KEY':'ci-node-key-not-production-32bytes'},capture_output=True,text=True,timeout=15)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+
     def test_reconnect_final_bytes_parallel_sessions_restart_and_replay(self):
         code=r'''
 import sys,tempfile,pathlib,json

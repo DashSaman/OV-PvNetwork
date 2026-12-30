@@ -1,3 +1,9 @@
+## v1.0.69 candidate — PVN-1057
+
+- Separate durable sampling from usage reporting. Share overlapping reports, batch disconnect events and skip unchanged SQLite counters.
+- Refresh existing native leases in authenticated groups of up to 100. Preserve per-user recovery, assignment checks, device limits, snapshot grace and legacy callbacks. Avoid PostgreSQL index locks on normal session requests.
+- Add an isolated Go reader comparison. It is excluded from production node bundles. [English](docs/RELEASE-NOTES-v1.0.69.md) · [فارسی](docs/RELEASE-NOTES-v1.0.69.fa.md)
+
 ## v1.0.68 candidate — PVN-1056
 
 - The owner-authorized panel deployment passed [recovery and live checks](docs/DEPLOYMENT-v1.0.68.md). The public installer remains pinned to v1.0.67.
