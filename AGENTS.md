@@ -72,6 +72,33 @@ Before implementation, record the task and target release here **and commit/push
 
 ### Active release ledger
 
+#### Review queue following PVN-1056
+
+This branch stages independent proposals on the unmerged 1.0.68 candidate. Review each task separately and cut only one patch per accepted task, in order. The build identifier stays at the base version during evaluation. This branch is not an installable release. No deployment, live migration, credential replacement, external upload, signing with release keys or production cleanup is authorized by this queue.
+
+- `v1.0.69` — [~] `PVN-805` Offline SQLite ID preflight and staged copy migration.
+- `v1.0.70` — [~] `PVN-836` Rehearsed upgrades and restoration of the previous data snapshot.
+- `v1.0.71` — [~] `PVN-518` Credential replacement checks and recovery procedure.
+- `v1.0.72` — [~] `PVN-809` Disposable node and external client acceptance checks.
+- `v1.0.73` — [~] `PVN-404` Usage history retention preview, disk warnings and bounded maintenance.
+- `v1.0.74` — [~] `PVN-616` Scoped user search, sorting and pagination.
+- `v1.0.75` — [~] `PVN-508` List and revoke interactive administrator sessions.
+- `v1.0.76` — [~] `PVN-521` Protected off-host backup export and restore rehearsal.
+- `v1.0.77` — [~] `PVN-457` Bounded diagnostic log rotation and tail reads.
+- `v1.0.78` — [~] `PVN-1010` Tighten subscription script policy.
+- `v1.0.79` — [~] `PVN-442` Bounded latency measurements for operators.
+- `v1.0.80` — [~] `PVN-625` Coordinate background schedules and limit memory for request accounting.
+- `v1.0.81` — [~] `PVN-516` Token expiration and last-use controls.
+- `v1.0.82` — [~] `PVN-801` Private health diagnostics and guided setup.
+- `v1.0.83` — [~] `PVN-938` Assistive checks and long translations.
+- `v1.0.84` — [~] `PVN-137` Per-route transfer and request budgets.
+- `v1.0.85` — [~] `PVN-890` Large backup preflight and bounded comparison.
+- `v1.0.86` — [~] `PVN-504` Passkey and least-privilege pilot readiness.
+- `v1.0.87` — [~] `PVN-626` Resume and track long-running jobs.
+- `v1.0.88` — [~] `PVN-824` Release inventory and signature verification rehearsal.
+
+#### Prior candidate
+
 - `v1.0.68` — [~] `PVN-1056` Panel efficiency and reliability from sign-in through live monitoring. Measure the initial bundle, overlapping refreshes and backup-list I/O on isolated fixtures. Preserve tenant boundaries, recovery access, verified backups and existing deployment pins. This is a source candidate only. No live changes, release or Stable promotion are part of this review.
   - Candidate checks on synthetic fixtures reduced entry JavaScript from 1,068,889 to 470,709 bytes and coalesced 12 simultaneous cold dashboard reads into one sample with independent owner filtering. Read-only backup summaries, verified download, second-factor recovery, paging, all 13 languages, hidden-tab polling and responsive quick edit have dedicated tests. The published installer remains pinned to v1.0.67. See [review notes](docs/RELEASE-NOTES-v1.0.68.md). CI, release and live evidence must be verified separately.
   - Local isolated Linux suite on 78bbc00 ran 805 tests with 88 environment skips and no failures. The 9-route responsive matrix and 108 quick-edit combinations passed. The first rendered scan found two mobile light-theme labels below 4.5:1. After darkening secondary text in those two areas, the same measurements rose from 4.28 to 5.85 and 4.05 to 5.54. PR #93 remains a review candidate.
