@@ -57,11 +57,18 @@ const UserManagement = () => {
   const [reseller, setReseller] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+  const [remotePage, setRemotePage] = useState(null);
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQuery(searchTerm), 250);
+    return () => window.clearTimeout(timer);
+  }, [searchTerm]);
 
   // PVNETWORK_USER_SORTING_V2
   const [sortMode, setSortMode] = useState(() =>
     localStorage.getItem('ov-users-sort-mode') || 'newest'
   );
+  const listParams = useRef({});
   const refreshResellerProfile = async () => {
     if (userRole !== 'admin') return;
     try {
@@ -79,12 +86,15 @@ const UserManagement = () => {
     if (showLoading) setIsLoading(true);
     const previousPresence = latestPresence.current;
     try {
-      const response = await apiClient.get('/users/', { signal: request.signal });
+      const response = await apiClient.get('/users/', { signal: request.signal, params: listParams.current });
       if (request.signal.aborted) return;
-      if (!response.data.success || !Array.isArray(response.data.data)) {
+      const payload = response.data.data;
+      const received = Array.isArray(payload) ? payload : payload?.items;
+      if (!response.data.success || !Array.isArray(received)) {
         throw new Error(t('feature.loadFailed'));
       }
-      const received = response.data.data;
+      setRemotePage(Array.isArray(payload) ? null : { page: payload.page, matches: payload.matches, stats: payload.stats });
+      if (payload?.page && payload.page !== listParams.current.page) setCurrentPage(payload.page);
       setUsers(previousPresence !== latestPresence.current
         ? mergePresence(received, latestPresence.current) : received);
       setHasLoadedUsers(true);
@@ -188,31 +198,40 @@ const UserManagement = () => {
     fetchActiveRenameJobs();
 
     const stopPresence = startVisiblePolling(fetchPresence, 1000);
-    const stopUsers = startVisiblePolling(() => fetchUsers(false, true), 30000);
     return () => {
       stopPresence();
-      stopUsers();
-      listRequest.current?.abort();
-      listRequest.current = null;
     };
     // Polling callbacks intentionally use the mount-time function set; state updates are functional/server-derived.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    listParams.current = { page: currentPage, page_size: ITEMS_PER_PAGE, search: query, sort: sortMode };
+    const stopUsers = startVisiblePolling(() => fetchUsers(false, true), 30000);
+    return () => {
+      stopUsers();
+      listRequest.current?.abort();
+      listRequest.current = null;
+    };
+    // fetchUsers uses the latest request parameters, including after a write.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPage, query, sortMode]);
   const userStats = useMemo(() => {
     const activeUsersCount = users.filter(user => user.is_active).length;
     const inactiveUsersCount = users.length - activeUsersCount;
     const rowOnlineUsersCount = users.filter(user => user.is_online).length;
     const onlineUsersCount = Number.isFinite(presenceOnline) ? presenceOnline : rowOnlineUsersCount;
+    if (remotePage) return { ...remotePage.stats, online: onlineUsersCount };
     return {
       total: users.length,
       online: onlineUsersCount,
       active: activeUsersCount,
       inactive: inactiveUsersCount
     };
-  }, [users, presenceOnline]);
+  }, [users, presenceOnline, remotePage]);
 
   // Filter, sort and then paginate users.
   const filteredUsers = useMemo(() => {
+    if (remotePage) return users;
     const needle = searchTerm.toLowerCase();
     const filtered = users.filter(user =>
       String(user.name || '')
@@ -355,15 +374,16 @@ const UserManagement = () => {
           );
       }
     });
-  }, [users, searchTerm, sortMode]);
+  }, [users, searchTerm, sortMode, remotePage]);
 
   const totalPages = Math.ceil(
-    filteredUsers.length /
+    (remotePage?.matches ?? filteredUsers.length) /
     ITEMS_PER_PAGE
   );
 
-  const page = Math.min(currentPage, totalPages || 1);
+  const page = remotePage?.page ?? Math.min(currentPage, totalPages || 1);
   const paginatedUsers = useMemo(() => {
+    if (remotePage) return filteredUsers;
     const startIndex =
       (page - 1) *
       ITEMS_PER_PAGE;
@@ -372,7 +392,7 @@ const UserManagement = () => {
       startIndex,
       startIndex + ITEMS_PER_PAGE
     );
-  }, [filteredUsers, page]);
+  }, [filteredUsers, page, remotePage]);
 
   const handleSearchChange = event => {
     setSearchTerm(event.target.value);
@@ -712,7 +732,7 @@ const UserManagement = () => {
       <div className="search-pagination-controls">
         <div className="search-container">
           <FiSearch className="search-icon" />
-          <input type="text" placeholder={t("ui.5fffed8775b0")} value={searchTerm} onChange={handleSearchChange} className="search-input" />
+          <input type="text" maxLength={128} aria-label={t("ui.5fffed8775b0")} placeholder={t("ui.5fffed8775b0")} value={searchTerm} onChange={handleSearchChange} className="search-input" />
         </div>
 
         <div style={{
