@@ -19,7 +19,7 @@ This is a review stack on candidate #93. All 20 items remain open for individual
 | PVN-457 | Diagnostic logs rotate at 8 MiB with three older files. The panel reads at most 64 KiB for the tail. Audit data stays separate. |
 | PVN-625 | Tasks use host-local scheduling locks. Provision a private writable worker directory. Shared request counts require the process environment setting `PVNETWORK_SHARED_LIMITS=1` and private local storage under `/run`. Keep one worker until cross-worker callbacks are validated. |
 | PVN-137 | The browser test measures script requests, compressed bytes, transfer and readiness on cold and warm routes under constrained networking. It uses synthetic API responses. |
-| PVN-938 | Operator workflows cover 13 mobile locales plus Persian and English tablet and desktop. The API key table is keyboard-focusable even with no active buttons. Verify arrow scrolling, long text, focus return and RTL rate units. Some newer labels fall back to English. A real NVDA and VoiceOver review is outstanding. |
+| PVN-938 | Operator workflows cover 13 mobile locales plus Persian and English tablet and desktop. The API key table is keyboard-focusable even with no active buttons. Verify arrow scrolling, long text, focus return and RTL rate units. All 13 catalogs include the new operation, disk, session, API key, backup and tunnel messages. Browser checks compare visible labels with the selected catalog. A real NVDA and VoiceOver review is outstanding. |
 | PVN-890 | Upload preflight checks size and space. The web limit stays at 240 MiB. Larger offline comparisons spill sorted rows to private temporary storage. Reserve free space for temporary files and the copy. |
 
 ## Offline exercises
@@ -67,4 +67,4 @@ In an isolated HTTPS panel with two browser contexts, the actual login, session 
 
 ## Measurements and limits
 
-A local 270.1 MiB SQLite fixture with 61,440 synthetic rows used 30.6 MiB peak process RSS for the fingerprint and verified copy exercise. On the local browser fixture, compressed JavaScript was 157,270 bytes at login and 181,173 bytes for Users. Repeated visits transferred zero script bytes with that cache policy. These measurements depend on workload, hardware and cache policy. They do not measure production traffic. Check the latest commit's tests and independent acceptance evidence before promoting any item.
+A local 270.1 MiB SQLite fixture with 61,440 synthetic rows used 30.6 MiB peak process RSS for the fingerprint and verified copy exercise. On the local browser fixture, compressed JavaScript was 157,275 bytes at login and 181,177 bytes for Users. Repeated visits transferred zero script bytes with that cache policy. These measurements depend on workload, hardware and cache policy. They do not measure production traffic. Check the latest commit's tests and independent acceptance evidence before promoting any item.

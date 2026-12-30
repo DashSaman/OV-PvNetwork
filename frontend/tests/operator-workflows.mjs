@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { baseUrl, demoToken, demoUser, responseFor } from './accessibility-fixtures.mjs';
 
@@ -9,6 +10,7 @@ const ok = data => ({ success: true, data });
 const metrics = { samples: 2048, errors: 4, p95_ms: 28, p99_ms: 52 };
 const job = { kind: 'restore', state: 'running', stage: 'restoring_database', progress: 35, updated_at: 1700000000 };
 const panel = async (language, width, theme) => {
+  const labels = JSON.parse(readFileSync(new URL(`../src/lang/${language}.json`, import.meta.url), 'utf8'));
   const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width < 1000 });
   page.on('pageerror', e => faults.push(e.message));
   page.setDefaultTimeout(15000);
@@ -61,11 +63,15 @@ const panel = async (language, width, theme) => {
   };
   try {
     await navigate('/operations', '#health-heading');
+    assert.equal((await page.locator('#health-heading').innerText()).trim(), labels['health.summary']);
     await page.getByText('restoring_database', { exact: false }).first().waitFor();
+    await page.getByRole('heading', { name: labels['jobs.latest'], exact: true }).waitFor();
     const filter = page.locator('select').filter({ has: page.locator('option[value="queued"]') });
     await filter.selectOption('failed');
     assert.equal(await page.getByText('restoring_database', { exact: false }).count(), 0);
     await navigate('/security', 'select:has(option[value="365"])');
+    await page.getByRole('button', { name: labels['session.load'], exact: true }).waitFor();
+    await page.getByRole('button', { name: labels['api.onlyRead'], exact: true }).waitFor();
     await page.getByText('Observer', { exact: false }).first().waitFor();
     const table = page.locator('[role="region"][aria-labelledby="api-token-heading"]');
     assert.equal(await table.evaluate(el => el.tabIndex), 0);
@@ -80,7 +86,11 @@ const panel = async (language, width, theme) => {
         await page.waitForFunction(() => Math.abs(document.querySelector('[aria-labelledby="api-token-heading"]').scrollLeft) > 0);
       }
     }
-    if (!['en', 'fa'].includes(language)) return;
+    if (!['en', 'fa'].includes(language)) {
+      await navigate('/', '#upload-preflight');
+      assert.ok((await page.locator('#upload-preflight').innerText()).includes(labels['backup.uploadSize']));
+      return;
+    }
     if (language === 'en') {
       await page.getByRole('button', { name: 'Show active sessions' }).press('Enter');
       await page.getByText('Firefox').waitFor();
