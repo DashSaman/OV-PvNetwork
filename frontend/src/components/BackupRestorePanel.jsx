@@ -253,7 +253,7 @@ export default function BackupRestorePanel() {
           --backup-soft: rgba(241,245,249,.9);
           --backup-border: rgba(148,163,184,.24);
           --backup-text: #0f172a;
-          --backup-muted: #475569;
+          --backup-muted: #334155;
           box-shadow: 0 12px 30px rgba(15,23,42,.08);
         }
         .ov-backup-head, .ov-backup-title, .ov-backup-actions,

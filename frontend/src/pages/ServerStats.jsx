@@ -699,7 +699,7 @@ const ServerStats = () => {
           --ov-text:
             #0f172a;
           --ov-muted:
-            #475569;
+            #334155;
           --ov-subtle:
             #64748b;
           --ov-hero-bg:
