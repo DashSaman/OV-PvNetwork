@@ -30,6 +30,7 @@ const UserManagement = () => {
   });
   const [anyConnectBusy, setAnyConnectBusy] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoadedUsers, setHasLoadedUsers] = useState(false);
   const [error, setError] = useState('');
 
   const errorText = exception => nodeRequestError(exception, {}, t('feature.loadFailed'));
@@ -86,6 +87,7 @@ const UserManagement = () => {
       const received = response.data.data;
       setUsers(previousPresence !== latestPresence.current
         ? mergePresence(received, latestPresence.current) : received);
+      setHasLoadedUsers(true);
       setListError('');
     } catch (exception) {
       if (!request.signal.aborted) setListError(errorText(exception));
@@ -663,8 +665,8 @@ const UserManagement = () => {
       </div>
 
       {listError && <div className="monitor-form">
-        <p className="error-message" role="alert">{users.length ? t('usersStale') : listError}</p>
-        <button className="btn" disabled={isLoading} onClick={() => fetchUsers(false)}>{t('retry')}</button>
+        <p className="error-message" role="alert">{hasLoadedUsers ? t('usersStale') : listError}</p>
+        <button className="btn" disabled={isLoading} onClick={() => fetchUsers()}>{t('retry')}</button>
       </div>}
       {error && <div className="monitor-form">
         <p className="error-message" role="alert">{error}</p>
@@ -679,6 +681,8 @@ const UserManagement = () => {
         </button>
       </div>}
 
+      {!hasLoadedUsers && isLoading && <div className="ov-page-loader" role="status">{t('loading')}</div>}
+      {hasLoadedUsers && <>
       <div className="stats-grid" style={{
       marginBottom: '30px',
       display: 'flex',
@@ -760,6 +764,7 @@ const UserManagement = () => {
       </div>
 
       <UserTable users={paginatedUsers} ratesByUuid={presenceRates} isLoading={isLoading} onDelete={handleDelete} onDownload={handleOpenDownloadModal} onAnyConnect={handleOpenAnyConnect} onRouterOpenVpn={handleOpenRouterOpenVpn} routerOpenVpnNodeIds={routerHealthyNodeIds} onToggleAnyConnect={handleToggleAnyConnect} anyConnectBusy={anyConnectBusy} onEdit={handleEdit} onRenew={handleRenew} onToggleStatus={handleToggleStatus} onResetUsage={handleResetUsage} onViewDomainHistory={handleOpenDomainHistory} canViewDomainHistory={userRole === 'main_admin'} canDeleteUnlimited={userRole === 'main_admin'} getSubscriptionLink={getSubscriptionLink} availableNodes={nodes} userRole={userRole} onQuickSave={handleQuickSave} onRename={handleOpenRename} busyUserUuids={Object.keys(busyRenameJobs)} />
+      </>}
       {isAddModalOpen && <AddUserModal onClose={() => setIsAddModalOpen(false)} onUserAdded={handleUserAdded} userRole={userRole} anyConnectDefaultEnabled={Boolean(anyConnectSettings.default_enabled)} nodes={nodes} />}
       {isEditModalOpen && <EditUserModal user={selectedUser} onClose={() => setIsEditModalOpen(false)} onUserUpdated={handleUserUpdated} userRole={userRole} />}
       {isRenewModalOpen && <RenewUserModal user={selectedUser} onClose={() => setIsRenewModalOpen(false)} onRenewed={handleUserRenewed} />}

@@ -150,6 +150,44 @@ async function panel() {
   await page.close();
 }
 
+async function firstList() {
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+  watch(page);
+  await page.addInitScript(token => {
+    localStorage.setItem('authToken', token);
+    localStorage.setItem('userRole', 'main_admin');
+    localStorage.setItem('pvnetwork_language', 'en');
+  }, demoToken());
+  let release, attempts = 0;
+  const waiting = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/**', async route => {
+    const url = route.request().url();
+    if (new URL(url).pathname !== '/api/users/') return route.fulfill({ json: responseFor(url) });
+    if (++attempts === 1) {
+      await waiting;
+      return route.fulfill({ status: 503, json: { detail: 'Temporarily unavailable' } });
+    }
+    return route.fulfill({ json: ok([]) });
+  });
+  const request = page.waitForRequest('**/api/users/');
+  await page.goto(baseUrl + '/users');
+  await request;
+  const view = page.locator('#users-view');
+  const empty = view.getByText('No users found.', { exact: true });
+  assert.equal(await view.locator('.stats-grid, .pv-users-table').count(), 0);
+  assert.ok(await view.getByRole('status').isVisible());
+  release();
+  await view.getByRole('alert').waitFor();
+  assert.equal(await empty.count(), 0);
+  assert.equal(await view.locator('.stats-grid').count(), 0);
+  await view.getByRole('button', { name: /retry/i }).click();
+  await empty.waitFor();
+  assert.equal(attempts, 2);
+  assert.equal(await view.getByRole('alert').count(), 0);
+  assert.ok(await view.locator('.stats-grid').isVisible());
+  await page.close();
+}
+
 async function unavailableRoute() {
   const page = await browser.newPage();
   await page.addInitScript(token => {
@@ -171,6 +209,7 @@ async function unavailableRoute() {
 
 try {
   await login();
+  await firstList();
   await panel();
   await unavailableRoute();
   assert.deepEqual(faults, []);
