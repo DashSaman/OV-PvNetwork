@@ -13,8 +13,8 @@ os.environ.setdefault('ADMIN_USERNAME', 'ci-admin')
 os.environ.setdefault('ADMIN_PASSWORD_HASH', '$2b$12$abcdefghijklmnopqrstuu1234567890123456789012')
 os.environ.setdefault('JWT_SECRET_KEY', 'ci-private-demo-jwt-secret-over-32-characters')
 
-from fastapi import FastAPI
-from sqlalchemy import create_engine, text
+from fastapi import FastAPI, HTTPException
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from pywebpush import WebPushException
@@ -114,6 +114,53 @@ class PushDispatchTests(unittest.TestCase):
             send.assert_not_called()
         finally:
             for _ in acquired: push._TEST_DELIVERIES.release()
+
+    def test_sqlite_budget_lock_is_bounded_and_never_replays_delivery(self):
+        for outcome in ('released', 'held', 'disabled'):
+            with self.subTest(outcome=outcome), tempfile.TemporaryDirectory() as directory:
+                engine = create_engine('sqlite:///' + directory + '/busy.db', connect_args={'timeout': 0})
+                try:
+                    with engine.connect() as blocker, sessionmaker(bind=engine)() as db:
+                        self.db.connection().connection.driver_connection.backup(blocker.connection.driver_connection)
+                        blocker.exec_driver_sql('BEGIN IMMEDIATE')
+                        conflicts = []
+
+                        @event.listens_for(engine, 'handle_error')
+                        def writer_finished(context):
+                            if 'INSERT INTO web_push_test_budget' in (context.statement or ''):
+                                conflicts.append(1)
+                                if outcome == 'released':
+                                    blocker.rollback()
+                                elif outcome == 'disabled':
+                                    blocker.exec_driver_sql('UPDATE web_push_subscriptions SET enabled=0')
+                                    blocker.commit()
+
+                        payload = push.PushTestIn(endpoint=self.endpoint)
+                        with patch.object(push, 'webpush', return_value=SimpleNamespace(status_code=201)) as send:
+                            if outcome == 'disabled':
+                                with self.assertRaises(HTTPException) as missing:
+                                    push.test_push('demo-user', payload, db=db)
+                                self.assertEqual(missing.exception.status_code, 404)
+                                send.assert_not_called()
+                                self.assertEqual(len(conflicts), 1)
+                                continue
+                            if outcome == 'held':
+                                with self.assertRaises(HTTPException) as busy:
+                                    push.test_push('demo-user', payload, db=db)
+                                self.assertEqual(busy.exception.status_code, 503)
+                                self.assertIn('Retry-After', busy.exception.headers)
+                                self.assertFalse(db.in_transaction())
+                                send.assert_not_called()
+                                self.assertEqual(blocker.exec_driver_sql('SELECT count(*) FROM web_push_test_budget').scalar(), 0)
+                                blocker.rollback()
+                            self.assertTrue(push.test_push('demo-user', payload, db=db)['success'])
+                            with self.assertRaises(HTTPException) as repeated:
+                                push.test_push('demo-user', payload, db=db)
+                            self.assertEqual(repeated.exception.status_code, 429)
+                            self.assertEqual(len(conflicts), 2 if outcome == 'held' else 1)
+                            send.assert_called_once()
+                finally:
+                    engine.dispose()
 
     def test_independent_database_sessions_race_for_one_persisted_reservation(self):
         with tempfile.TemporaryDirectory() as directory:

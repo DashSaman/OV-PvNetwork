@@ -89,7 +89,7 @@ Draft #94 records implementation, isolated checks, operational limits and remain
 - `v1.0.77` — [~] `PVN-457` Bounded diagnostic log rotation and tail reads.
 - `v1.0.78` — [~] `PVN-1010` Tighten subscription script policy.
 - `v1.0.79` — [~] `PVN-442` Bounded latency measurements for operators.
-- `v1.0.80` — [~] `PVN-625` Coordinate background schedules and limit memory for request accounting.
+- `v1.0.80` — [~] `PVN-625` Coordinate background schedules and limit memory for request accounting. Bound retries on SQLite push budget contention before dispatch.
 - `v1.0.81` — [~] `PVN-516` Token expiration and last-use controls.
 - `v1.0.82` — [~] `PVN-801` Private health diagnostics and guided setup.
 - `v1.0.83` — [~] `PVN-938` Assistive checks and long translations.
