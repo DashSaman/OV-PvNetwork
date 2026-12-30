@@ -1,9 +1,12 @@
 import { normalizeAuthCode } from '../utils/authCode.mjs';
 import { useState } from 'react';
-import panelLogo from '../../sub_clients/private-network.webp';
+import { FiUser, FiLock, FiShield, FiArrowRight } from 'react-icons/fi';
+import shield from '../assets/shield.svg';
+import Brand from '../components/Brand';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import ShieldScene from '../components/ShieldScene';
 const LoginPage = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -38,36 +41,42 @@ const LoginPage = () => {
     }
   };
   return <main id="login-container">
+      <div className="pv-login-frame">
       <div className="login-box">
-        <div className="pn-admin-brand">
-  <img
-    src={panelLogo}
-    className="pn-admin-logo"
-    alt="Private Network"
-  />
-  <div className="pn-admin-brand-copy">
-    <span className="pn-admin-brand-title">PRIVATE NETWORK</span>
-    <span className="pn-admin-brand-sub">PVNETWORK PANEL</span>
-  </div>
-</div>
+        <Brand />
         <h1 className="login-title">{t('loginTitle')}</h1>
         <form onSubmit={handleSubmit}>
           <div className="input-group">
             <label htmlFor="username">{t('username')}</label>
-            <input type="text" id="username" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required />
+            <div className="pv-login-input">
+              <FiUser aria-hidden="true" />
+              <input type="text" id="username" name="username" spellCheck={false} autoCapitalize="none" dir="auto" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required />
+            </div>
           </div>
           <div className="input-group">
             <label htmlFor="password">{t('password')}</label>
-            <input type="password" id="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required />
+            <div className="pv-login-input">
+              <FiLock aria-hidden="true" />
+              <input type="password" id="password" name="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required />
+            </div>
           </div>
           <div className="input-group">
             <label htmlFor="otp">{t('otpOrRecovery')}</label>
-            <input type="password" dir="ltr" id="otp" value={otp} onChange={e => setOtp(e.target.value)}
+            <div className="pv-login-input">
+              <FiShield aria-hidden="true" />
+              <input type="password" dir="ltr" id="otp" name="otp" value={otp} onChange={e => setOtp(e.target.value)}
               autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} />
+            </div>
           </div>
-          <button type="submit" disabled={busy} className="btn">{busy ? t('loading') : t('loginButton')}</button>
+          <button type="submit" disabled={busy} className="btn">{busy ? t('loading') : t('loginButton')} <FiArrowRight aria-hidden="true" /></button>
           {error && <p className="error-message" role="alert">{error}</p>}
         </form>
+      </div>
+      <div className="pv-shield" aria-hidden="true">
+        <div className="pv-orbits" />
+        <img src={shield} alt="" width="480" height="480" className="pv-shield-still" />
+        <ShieldScene />
+      </div>
       </div>
     </main>;
 };

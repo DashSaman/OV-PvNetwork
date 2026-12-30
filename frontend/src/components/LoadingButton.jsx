@@ -1,11 +1,13 @@
 import React from 'react';
 
-const LoadingButton = ({ isLoading, onClick, className, children }) => {
+const LoadingButton = ({ isLoading, disabled = false, type = 'button', onClick, className, children }) => {
   return (
     <button
       onClick={onClick}
       className={`btn ${className}`}
-      disabled={isLoading}
+      type={type}
+      disabled={isLoading || disabled}
+      aria-busy={isLoading}
       style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
     >
       {isLoading && (

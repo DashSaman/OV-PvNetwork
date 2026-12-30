@@ -83,8 +83,9 @@ try {
     const prefix = `${language}/${theme}/${width}/${zoom}`;
     try {
       await navigate(page, '/users', zoom);
-      await page.locator('body').click({ position: { x: 1, y: 1 } });
-      await page.keyboard.press('Control+Home');
+      // Start from a fresh page. Clicking a full-bleed rail or header first
+      // moves Chromium's sequential focus starting point past the skip link.
+      verify(await page.evaluate(() => document.activeElement === document.body), 'Unexpected autofocus before first Tab');
       await page.keyboard.press('Tab');
       verify(await page.locator('.skip-to-content').evaluate(el => el === document.activeElement), 'Skip link is not first keyboard stop');
       await page.keyboard.press('Enter');

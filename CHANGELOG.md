@@ -1,3 +1,10 @@
+## v1.0.70 candidate — PVN-1058
+
+- Apply the PVNetwork gold shield palette to sign-in, navigation, dashboards, tables and dialogs. Bundle the fonts locally and load the interactive crest only on eligible sign-in screens.
+- Distinguish stale traffic from live readings. Separate destructive actions, translate operation totals and keep units readable in both directions.
+- Keep profile downloads disabled while node choices are unavailable. Preserve quick edits across equivalent node lists and improve keyboard focus in both themes.
+- [English notes and previews](docs/RELEASE-NOTES-v1.0.70.md) · [یادداشت و تصاویر فارسی](docs/RELEASE-NOTES-v1.0.70.fa.md)
+
 ## v1.0.69 candidate — PVN-1057
 
 - Separate durable sampling from usage reporting. Share overlapping reports, batch disconnect events and skip unchanged SQLite counters.

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" fill="none">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2=".8">
+      <stop stop-color="#a26520"/><stop offset=".18" stop-color="#fff5c3"/><stop offset=".37" stop-color="#f8b239"/>
+      <stop offset=".55" stop-color="#94500d"/><stop offset=".74" stop-color="#ffe29a"/><stop offset="1" stop-color="#9a5919"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#57391c"/><stop offset=".49" stop-color="#211b16"/><stop offset="1" stop-color="#100f0e"/>
+    </linearGradient>
+    <path id="crest" d="M240 82 Q293 115 358 123 C352 259 340 299 240 374 C140 299 128 259 122 123 Q187 115 240 82Z"/>
+    <path id="star" d="M0 -16L4 -5 16 -5 6 2 10 14 0 7 -10 14 -6 2 -16 -5 -4 -5Z"/>
+  </defs>
+  <g stroke="url(#gold)" transform="rotate(-18 240 252)">
+    <ellipse cx="240" cy="252" rx="211" ry="64" stroke-width="2"/>
+    <ellipse cx="240" cy="252" rx="196" ry="53" opacity=".48"/>
+  </g>
+  <use href="#crest" fill="url(#face)" stroke="url(#gold)" stroke-width="13"/>
+  <use href="#crest" transform="translate(22 21) scale(.91)" stroke="#ffce6e" stroke-opacity=".6"/>
+  <path d="M240 101V353Q143 279 141 139Q200 128 240 101Z" fill="#ffdb8d" opacity=".055"/>
+  <path d="M226 229a32 32 0 1 1 28 0l11 50h-50Z" stroke="url(#gold)" stroke-width="7" fill="#0b0907"/>
+  <g fill="url(#gold)"><use href="#star" x="240" y="46"/><use href="#star" transform="translate(192 65) scale(.75)"/><use href="#star" transform="translate(288 65) scale(.75)"/></g>
+  <g stroke="url(#gold)" transform="rotate(-18 240 252)">
+    <path d="M29 252a211 64 0 0 0 422 0" stroke-width="4"/><path d="M44 252a196 53 0 0 0 392 0"/>
+    <circle cx="87" cy="296" r="5" fill="#fff5bb"/>
+  </g>
+</svg>

@@ -1,7 +1,7 @@
 {
   "name": "pvnetwork-panel-frontend",
   "private": true,
-  "version": "1.0.69",
+  "version": "1.0.70",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,6 +11,8 @@
     "test:subscription-responsive": "node tests/subscription-responsive-smoke.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "6.0.0",
+    "@fontsource-variable/vazirmatn": "6.0.2",
     "axios": "^1.20.0",
     "dotenv": "^17.2.3",
     "i18next": "^26.7.2",

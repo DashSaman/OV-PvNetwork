@@ -12,34 +12,40 @@ const SelectNodeForDownloadModal = ({
   const [isLoadingNodes, setIsLoadingNodes] = useState(true);
   const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState('');
+  const [nodesFailed, setNodesFailed] = useState(false);
   const {
     t
   } = useTranslation();
   useEffect(() => {
+    const request = new AbortController();
     const fetchNodes = async () => {
       try {
-        const response = await apiClient.get('/nodes/');
-        if (response.data.success && response.data.data) {
+        const response = await apiClient.get('/nodes/', { signal: request.signal });
+        if (request.signal.aborted) return;
+        if (response.data.success && Array.isArray(response.data.data)) {
           const available = response.data.data.filter(node => node.status);
           setNodes(available);
           if (available.length > 0) setSelectedNodeId(String(available[0].id));
+        } else {
+          setNodesFailed(true);
         }
       } catch {
-        setError(t('downloadNodesFailed', 'Failed to load available nodes.'));
+        if (!request.signal.aborted) setNodesFailed(true);
       } finally {
-        setIsLoadingNodes(false);
+        if (!request.signal.aborted) setIsLoadingNodes(false);
       }
     };
     fetchNodes();
+    return () => request.abort();
   }, []);
   const handleDownload = async e => {
     e.preventDefault();
+    if (isLoadingNodes || nodesFailed || !selectedNodeId || isDownloading) return;
     setError('');
     setIsDownloading(true);
     try {
       let downloadUrl;
       let downloadFileName;
-      if (!selectedNodeId) throw new Error('No node selected for download.');
       const selectedNode = nodes.find(n => String(n.id) === String(selectedNodeId));
       if (!selectedNode) throw new Error('Selected node not found.');
       downloadUrl = `/nodes/ovpn/${user.uuid}/${selectedNode.id}/`;
@@ -78,12 +84,12 @@ const SelectNodeForDownloadModal = ({
       <div className="modal">
         <div className="modal-header">
           <h3>{t('selectNodeForDownload', 'Select Source for')} {user.name}</h3>
-          <button onClick={onClose} className="close-modal-btn">&times;</button>
+          <button type="button" onClick={onClose} aria-label={t('close')} className="close-modal-btn">&times;</button>
         </div>
         <form onSubmit={handleDownload}>
           <div className="input-group">
-            <label htmlFor="node-select">{t('downloadSource', 'Download Source')}</label>
-            {isLoadingNodes ? <p>{t("ui.f2d6d1cca604")}</p> : nodes.length === 0 ? <p>{t('noNodesAvailable', 'No nodes available for download.')}</p> : <select id="node-select" value={selectedNodeId} onChange={e => setSelectedNodeId(e.target.value)} style={{
+            {nodes.length > 0 && <label htmlFor="node-select">{t('downloadSource', 'Download Source')}</label>}
+            {isLoadingNodes ? <p role="status">{t("ui.f2d6d1cca604")}</p> : nodesFailed ? null : nodes.length === 0 ? <p role="status" className="node-list-empty">{t('noNodesAvailable', 'No nodes available for download.')}</p> : <select id="node-select" value={selectedNodeId} onChange={e => setSelectedNodeId(e.target.value)} style={{
             width: '100%',
             padding: '10px',
             backgroundColor: 'var(--background-secondary)',
@@ -102,7 +108,7 @@ const SelectNodeForDownloadModal = ({
               {t('downloadButton', 'Download')}
             </LoadingButton>
           </div>
-          {error && <p className="error-message" role="alert">{error}</p>}
+          {(error || nodesFailed) && <p className="error-message" role="alert">{error || t('downloadNodesFailed', 'Failed to load available nodes.')}</p>}
         </form>
       </div>
     </ModalOverlay>;

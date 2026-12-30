@@ -86,13 +86,9 @@ const MetricBox = ({
   icon,
   label,
   value,
-  hint,
-  accent
+  hint
 }) => <div className="ov-metric-box">
-    <div className="ov-metric-icon" style={{
-    color: accent,
-    background: `${accent}18`
-  }}>
+    <div className="ov-metric-icon" aria-hidden="true">
       {icon}
     </div>
 
@@ -194,12 +190,12 @@ const NodeCard = ({
           <div>
             <strong>{node.name}</strong>
             <small>
-              {metric?.network_interface || 'Waiting for metrics'}
+              {metric?.network_interface || (available ? node.protocol?.toUpperCase() : t('dashboardWaiting'))}
             </small>
           </div>
         </div>
 
-        <div className={available ? t("ui.e64c423d3392") : t("ui.c87a9101a464")}>
+        <div className={available ? "ov-status-pill online" : "ov-status-pill offline"}>
           <span />
           {available ? t("ui.c3e839df6084") : t("ui.e01fa717bacc")}
         </div>
@@ -212,7 +208,9 @@ const NodeCard = ({
             {sampled ? formatRate(metric.download) : t("ui.f536b5eaf524")}
           </strong>
         </div>
-      <Suspense fallback={null}><NodeSparkline history={history || []} accent={visual.accent} /></Suspense>
+        <div className="pv-sparkline">
+          <Suspense fallback={null}><NodeSparkline history={history || []} accent={visual.accent} /></Suspense>
+        </div>
 
         <div>
           <span className="upload">{t("ui.71887a34a9be")}</span>
@@ -261,6 +259,7 @@ const ServerStats = () => {
   const [nodeMetrics, setNodeMetrics] = useState({});
   const [presence, setPresence] = useState({ online_users: null });
   const [history, setHistory] = useState([]);
+  const [sampleFailed, setSampleFailed] = useState(false);
   const [panelVersion, setPanelVersion] = useState('');
   const [themeMode, setThemeMode] = useState(() => {
     if (typeof window === 'undefined') {
@@ -272,7 +271,6 @@ const ServerStats = () => {
     }
     return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   });
-  const metricsRef = useRef({});
   // PVN-1017: rolling per-node down/up history for the sparklines.
   const nodeHistoryRef = useRef({});
   const pollBusy = useRef(false);
@@ -359,11 +357,12 @@ const ServerStats = () => {
           signal,
           timeout: 10000
         });
-        const payload =
-          response.data?.data || {};
-
-        const rows =
-          payload.nodes || [];
+        const payload = response.data?.data;
+        if (!Array.isArray(payload?.nodes) || response.data?.success === false) {
+          if (active) setSampleFailed(true);
+          return;
+        }
+        const rows = payload.nodes;
         if (active && payload.presence) {
           setPresence(payload.presence);
         }
@@ -378,9 +377,7 @@ const ServerStats = () => {
          * fake zero or spike values.
          */
 
-        const next = {
-          ...metricsRef.current
-        };
+        const next = {};
 
         rows.forEach(info => {
 
@@ -498,8 +495,8 @@ const ServerStats = () => {
           };
         });
 
-        metricsRef.current = next;
         if (active) {
+          setSampleFailed(false);
           setNodeMetrics(next);
           const liveTotals = Object.values(next).filter(metric => metric.available && metric.ready).reduce((acc, metric) => {
             acc.down += metric.download || 0;
@@ -529,7 +526,8 @@ const ServerStats = () => {
          * Keep the last valid metrics and retry on the
          * next poll automatically.
          */
-        if (active) {
+        if (active && !signal?.aborted) {
+          setSampleFailed(true);
           console.warn(
             'Dashboard live metrics transient failure:',
             error?.message || error
@@ -584,6 +582,8 @@ const ServerStats = () => {
     };
   }, [nodes, nodeMetrics, presence]);
   const liveReady = totals.sampledNodes > 0;
+  const live = liveReady && !sampleFailed;
+  const sampleLabel = live ? 'ui.2efef14fa30b' : sampleFailed && liveReady ? 'dashboardLastSample' : 'dashboardNoLive';
   return <div id="dashboard-view" className="view ovdash" data-theme={themeMode}>
       {(dashboardError || serverError) && <div className="monitor-form">
         <p className="error-message" role="alert">{dashboardError || serverError}</p>
@@ -606,132 +606,6 @@ const ServerStats = () => {
           transition:
             background .25s ease,
             color .25s ease;
-        }
-
-        .ovdash[data-theme="dark"] {
-          --ov-page-bg:
-            linear-gradient(
-              180deg,
-              rgba(10, 14, 24, .35),
-              rgba(15, 23, 42, .12)
-            );
-          --ov-bg:
-            linear-gradient(
-              145deg,
-              rgba(12, 21, 39, .96),
-              rgba(9, 18, 34, .88)
-            );
-          --ov-surface-soft:
-            rgba(10, 18, 32, .52);
-          --ov-chip-bg:
-            rgba(148, 163, 184, .06);
-          --ov-chart-bg:
-            rgba(2, 6, 23, .32);
-          --ov-border:
-            rgba(148, 163, 184, .14);
-          --ov-border-soft:
-            rgba(148, 163, 184, .10);
-          --ov-grid:
-            rgba(148, 163, 184, .11);
-          --ov-text:
-            #e5eefb;
-          --ov-muted:
-            #94a3b8;
-          --ov-subtle:
-            #64748b;
-          --ov-hero-bg:
-            radial-gradient(
-              circle at 15% 15%,
-              rgba(34, 211, 238, .15),
-              transparent 34%
-            ),
-            radial-gradient(
-              circle at 85% 15%,
-              rgba(168, 85, 247, .16),
-              transparent 38%
-            ),
-            linear-gradient(
-              145deg,
-              rgba(9, 20, 41, .98),
-              rgba(25, 22, 58, .94)
-            );
-          --ov-hero-border:
-            rgba(99, 102, 241, .20);
-          --ov-hero-label:
-            #a5b4fc;
-          --ov-hero-value:
-            #f8fafc;
-          --ov-hero-shadow:
-            0 0 35px rgba(56, 189, 248, .18);
-          --ov-hero-orb:
-            rgba(59, 130, 246, .14);
-          --ov-card-shadow:
-            0 12px 35px rgba(0, 0, 0, .15);
-          --ov-toggle-bg:
-            rgba(15, 23, 42, .72);
-        }
-
-        .ovdash[data-theme="light"] {
-          --ov-page-bg:
-            linear-gradient(
-              180deg,
-              rgba(248, 250, 252, .92),
-              rgba(241, 245, 249, .96)
-            );
-          --ov-bg:
-            linear-gradient(
-              145deg,
-              rgba(255, 255, 255, .97),
-              rgba(247, 250, 252, .98)
-            );
-          --ov-surface-soft:
-            rgba(241, 245, 249, .92);
-          --ov-chip-bg:
-            rgba(226, 232, 240, .58);
-          --ov-chart-bg:
-            rgba(248, 250, 252, .92);
-          --ov-border:
-            rgba(148, 163, 184, .22);
-          --ov-border-soft:
-            rgba(148, 163, 184, .18);
-          --ov-grid:
-            rgba(148, 163, 184, .20);
-          --ov-text:
-            #0f172a;
-          --ov-muted:
-            #334155;
-          --ov-subtle:
-            #64748b;
-          --ov-hero-bg:
-            radial-gradient(
-              circle at 15% 15%,
-              rgba(34, 211, 238, .12),
-              transparent 34%
-            ),
-            radial-gradient(
-              circle at 85% 15%,
-              rgba(168, 85, 247, .10),
-              transparent 38%
-            ),
-            linear-gradient(
-              145deg,
-              rgba(255, 255, 255, .98),
-              rgba(240, 249, 255, .96)
-            );
-          --ov-hero-border:
-            rgba(99, 102, 241, .18);
-          --ov-hero-label:
-            #4338ca;
-          --ov-hero-value:
-            #0f172a;
-          --ov-hero-shadow:
-            none;
-          --ov-hero-orb:
-            rgba(99, 102, 241, .10);
-          --ov-card-shadow:
-            0 10px 26px rgba(15, 23, 42, .07);
-          --ov-toggle-bg:
-            rgba(255, 255, 255, .82);
         }
 
         .ovdash * {
@@ -1283,7 +1157,7 @@ const ServerStats = () => {
         <h2>{t('dashboard')}</h2>
 
         <div className="ov-dashboard-header-tools">
-          <button type="button" className="ov-theme-toggle" onClick={() => setThemeMode(prev => prev === 'dark' ? t("ui.dfccc06f1441") : t("ui.3d09ba44760d"))} title={themeMode === 'dark' ? t("ui.fc4509124987") : t("ui.c29220f9585c")}>
+          <button type="button" className="ov-theme-toggle" onClick={() => setThemeMode(prev => prev === 'dark' ? 'light' : 'dark')} title={themeMode === 'dark' ? t("ui.fc4509124987") : t("ui.c29220f9585c")}>
             {themeMode === 'dark' ? <>
                 <FiSun />
                 <span>{t("ui.a36ef8aba229")}</span>
@@ -1293,18 +1167,18 @@ const ServerStats = () => {
               </>}
           </button>
 
-          <div className="ov-live-badge">
-            <i />{t("ui.2efef14fa30b")}</div>
+          <div className="ov-live-badge" data-live={live} role="status">
+            <i aria-hidden="true" />{t(sampleLabel)}</div>
           {panelVersion && <div className="ov-version-badge">v{panelVersion}</div>}
         </div>
       </div>
 
 
-      <section className="ov-hero">
+      <section className="ov-hero" aria-label={t('ui.3c303fbd4264')}>
         <div className="ov-hero-label">
           <FiActivity />{t("ui.4c6882a75164")}</div>
 
-        <div className="ov-hero-value">
+        <div className="ov-hero-value" dir="auto">
           {liveReady ? formatRate(totals.live) : t("ui.f536b5eaf524")}
         </div>
 
@@ -1333,13 +1207,10 @@ const ServerStats = () => {
 
 
       <div className="ov-summary-grid">
-        <MetricBox icon={<FiUsers />} label="Online Users" value={Number(totals.online || 0).toLocaleString()} hint={`${Number(totals.onlineSessions || 0)} active OpenVPN session${Number(totals.onlineSessions || 0) === 1 ? '' : t("ui.a0f1490a20d0")}`} accent="#34d399" />
-
-        <MetricBox icon={<FiServer />} label="Active Nodes" value={`${totals.activeNodes} / ${nodes.length}`} hint="Realtime node health" accent="#60a5fa" />
-
-        <MetricBox icon={<FiDownload />} label="Traffic Since Boot" value={formatBytes(totals.traffic)} hint="Combined RX + TX" accent="#22d3ee" />
-
-        <MetricBox icon={<FiClock />} label="Sample Interval" value="Realtime" hint="No per-user polling" accent="#c084fc" />
+        <MetricBox icon={<FiUsers />} label={t('onlineUsers')} value={Number(totals.online || 0).toLocaleString()} hint={t('dashboardSessions') + ' · ' + totals.onlineSessions} />
+        <MetricBox icon={<FiServer />} label={t('nodesActive')} value={totals.activeNodes + ' / ' + nodes.length} />
+        <MetricBox icon={<FiDownload />} label={t('dashboardTraffic')} value={formatBytes(totals.traffic)} hint={t('dashboardCombined')} />
+        <MetricBox icon={<FiClock />} label={t('dashboardRefresh')} value={SAMPLE_INTERVAL / 1000 + ' s'} />
       </div>
 
 
@@ -1366,13 +1237,13 @@ const ServerStats = () => {
             <FiCpu />{t("ui.88a55778015f")}</h3>
 
           <div className="pvnetwork-panel-grid">
-            <MetricBox icon={<FiCpu />} label="Panel CPU" value={`${Number(stats.cpu || 0).toFixed(1)}%`} accent="#fb923c" />
+            <MetricBox icon={<FiCpu />} label="CPU" value={`${Number(stats.cpu || 0).toFixed(1)}%`} />
 
-            <MetricBox icon={<BsDeviceSsd />} label="Panel RAM" value={`${Number(stats.memory_percent || 0).toFixed(1)}%`} hint={`${formatBytes(stats.memory_used)} / ${formatBytes(stats.memory_total)}`} accent="#34d399" />
+            <MetricBox icon={<BsDeviceSsd />} label="RAM" value={`${Number(stats.memory_percent || 0).toFixed(1)}%`} hint={`${formatBytes(stats.memory_used)} / ${formatBytes(stats.memory_total)}`} />
 
-            <MetricBox icon={<FiHardDrive />} label="Panel Disk" value={`${Number(stats.disk_percent || 0).toFixed(1)}%`} hint={`${formatBytes(stats.disk_used)} / ${formatBytes(stats.disk_total)}`} accent="#60a5fa" />
+            <MetricBox icon={<FiHardDrive />} label="Disk" value={`${Number(stats.disk_percent || 0).toFixed(1)}%`} hint={`${formatBytes(stats.disk_used)} / ${formatBytes(stats.disk_total)}`} />
 
-            <MetricBox icon={<FiClock />} label="Panel Uptime" value={formatUptime(stats.uptime)} accent="#a78bfa" />
+            <MetricBox icon={<FiClock />} label={t('dashboardUptime')} value={formatUptime(stats.uptime)} />
           </div>
         </>}
 

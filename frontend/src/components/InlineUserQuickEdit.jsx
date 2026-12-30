@@ -33,7 +33,8 @@ const InlineUserQuickEdit = ({ user, nodes, userRole, onSave, onCancel }) => {
     setExpiryDate(String(user?.expiry_date || '').split('T')[0]);
     setDeviceLimit(String(user?.device_limit ?? 1));
     setActive(Boolean(user?.is_active));
-    setNodeIds(Array.isArray(user?.node_ids) ? user.node_ids.map(Number) : []);
+    // A refresh may return a fresh array with the same IDs. Keep unsaved edits.
+    setNodeIds(editableNodeIdsKey ? editableNodeIdsKey.split(',').map(Number) : []);
     setResetUsage(false);
     setError('');
   }, [

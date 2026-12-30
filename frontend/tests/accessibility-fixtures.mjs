@@ -46,7 +46,10 @@ function responseFor(url) {
     {id:2,name:'Demo USA',version:'1.0.54',health_score:88,health:'healthy',drain:true,maintenance:false},
   ]);
   if (path.startsWith('/fleet/jobs/')) return ok({ id: 'demo', state: 'succeeded', stage: 'done' });
-  if (path === '/operations/dashboard') return ok({ users: 1, nodes: 2, online: 0, traffic_bytes: 0 });
+  if (path === '/operations/dashboard') return ok({
+    users_total: 1, users_active: 1, users_expired: 0, online_sessions: 0,
+    nodes_total: 2, nodes_healthy: 2, nodes_degraded: 0, nodes_offline: 0, allocated_bytes: 0, used_bytes: 0,
+  });
   if (path === '/operations/audit') return ok([]);
   if (path.includes('/operations/users/') && path.includes('/history')) return ok([]);
   if (path === '/security/panel-settings') return ok({username:'demo-admin',panel_path:'panel',panel_port:19000,redirect:null,active_change:null});

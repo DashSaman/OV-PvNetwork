@@ -1,5 +1,24 @@
 # PVNetwork illustrated operator manual
 
+<a id="candidate-70"></a>
+## The v1.0.70 interface
+
+[فارسی](UI-GUIDE.fa.md#candidate-70) · [Changes and test instructions](RELEASE-NOTES-v1.0.70.md)
+
+The four new screenshots use simulated accounts and traffic. They show the review build. Older sections below document previous releases.
+
+1. **Sign in** with your username and password. Use the third field only when two-factor authentication is enabled. The shield needs no interaction. Enable reduced motion in the operating system to keep it still.
+2. **Read the dashboard.** The solid line is download traffic, the dashed line is upload traffic. The large value adds the two rates. When the badge says **Last sample**, the displayed speed comes from the previous successful refresh. Check connectivity before acting on it.
+3. **Manage users.** Search by name and use the row menu for editing or downloading a profile. Choose an active source node before downloading. The copy button copies the subscription link. Treat that link like a password.
+4. **On a phone**, use the bottom navigation and **More** to reach the other tools. The theme button on the dashboard remembers your choice in this browser.
+
+![Sign-in screen with the gold shield](evidence/pvn-1058-login-en.png)
+![Dashboard with sample network traffic and two node cards](evidence/pvn-1058-home-en.png)
+![Users with connection counts, traffic and actions](evidence/pvn-1058-users-en.png)
+![Mobile navigation and traffic graph](evidence/pvn-1058-mobile-en.png)
+
+## Earlier guides
+
 [فارسی](UI-GUIDE.fa.md) · [README](../README.md) · [Install](INSTALLATION.md) · [CLI](CLI.md)
 
 [Illustrated Persian setup and RouterOS workflow](START.fa.md) · [Bulk actions](evidence/pvn-1048-bulk-en.png) · [Tunnel controls](OPENVPN-TUNNEL-CONTROLS.md)

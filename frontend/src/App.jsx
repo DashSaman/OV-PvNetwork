@@ -13,7 +13,7 @@ const FleetManagement = lazy(() => import('./pages/FleetManagement'));
 const SecuritySettings = lazy(() => import('./pages/SecuritySettings'));
 const OperationsCenter = lazy(() => import('./pages/OperationsCenter'));
 const BandwidthControl = lazy(() => import('./pages/BandwidthControl'));
-import favicon from './assets/fav.webp';
+import favicon from '../sub_clients/private-network.webp';
 function App() {
   const {
     isAuthenticated,
