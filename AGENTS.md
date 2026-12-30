@@ -74,6 +74,8 @@ Before implementation, record the task and target release here **and commit/push
 
 #### Review queue following PVN-1056
 
+2026-12-30 · PVN-809 now has [local VM evidence](docs/REVIEW-1056.md#local-acceptance-evidence). The deployment API installed a fresh node through pinned SSH and passwordless sudo on Ubuntu 24.04. A separate client namespace verified the generated profile, data, DNS and HTTPS over OpenVPN. External acceptance remains open.
+
 2026-12-30 · Follow-up fixtures verified failed node workers and uncertain registration (PVN-809), independent SQLite replacement keys (PVN-518), failed snapshot rejection (PVN-521), interrupted inventory publication (PVN-824), cancelled replacement enrollment (PVN-504) and 12 keyboard login checks in Chromium, Firefox and WebKit (PVN-938). These checks apply to the review branch only. Production access, backups and release keys were unchanged.
 
 2026-12-30 · The [panel deployment of the base](docs/DEPLOYMENT-v1.0.68.md) excluded this queue. Tests in this review now cover legacy and independent field keys (PVN-518), interrupted and concurrent recovery (PVN-521), rollback on certificate mismatch (PVN-809), cancelled browser authentication (PVN-504) and dual-target inventory checks (PVN-824). The deployed login was checked in Persian and English with forced colors and reduced motion (PVN-938). Independent acceptance remains open for all six.

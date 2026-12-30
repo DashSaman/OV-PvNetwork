@@ -21,6 +21,7 @@ import time
 import tempfile
 import urllib.parse
 import urllib.request
+import zipfile
 
 APP = Path('/opt/pvnetwork-panel')
 RELEASES = Path('/opt/pvnetwork-panel-releases')
@@ -167,6 +168,28 @@ def extract_node_tool(archive,tools,expected):
             finally:os.close(descriptor)
 
 
+def install_node_uv(wheel, version, bootstrap):
+    """Install only the pinned wheel's native executable, without host pip or venv."""
+    directory = bootstrap/'bin'
+    for path in (bootstrap, directory):
+        if path.is_symlink():
+            raise ValueError('linked node tool directory refused')
+        path.mkdir(mode=0o755, exist_ok=True)
+    member = f'uv-{version}.data/scripts/uv'
+    with zipfile.ZipFile(wheel) as archive:
+        entries = [item for item in archive.infolist() if item.filename == member]
+        if len(entries) != 1 or not 0 < entries[0].file_size <= 128*1024**2:
+            raise ValueError('expected one bounded uv executable in the verified wheel')
+        with tempfile.TemporaryDirectory(dir=directory) as tmp:
+            staged = Path(tmp)/'uv'
+            with archive.open(entries[0]) as src, staged.open('xb') as dst:
+                shutil.copyfileobj(src, dst)
+                dst.flush()
+                os.fchmod(dst.fileno(), 0o755)
+                os.fsync(dst.fileno())
+            os.replace(staged, directory/'uv')
+
+
 def install_toolchain(source, architecture, *, install_os_packages=True, include_node=True):
     pins=json.loads((source/'ops/toolchain.json').read_text())
     tools_env={**os.environ,'DEBIAN_FRONTEND':'noninteractive'}
@@ -176,9 +199,12 @@ def install_toolchain(source, architecture, *, install_os_packages=True, include
                  'build-essential','openssl','nginx','postgresql-client'],env=tools_env)
     TOOLS.mkdir(parents=True,exist_ok=True,mode=0o755)
     bootstrap=TOOLS/'bootstrap'
-    if not (bootstrap/'bin/python').exists():command(['python3','-m','venv',bootstrap])
     wheel=download_verified(pins['platforms'][architecture]['uv'],TOOLS)
-    command([bootstrap/'bin/python','-m','pip','install','--no-deps',wheel])
+    if include_node:
+        if not (bootstrap/'bin/python').exists():command(['python3','-m','venv',bootstrap])
+        command([bootstrap/'bin/python','-m','pip','install','--no-deps',wheel])
+    else:
+        install_node_uv(wheel, pins['uv_version'], bootstrap)
     tool_paths=[str(bootstrap/'bin')]
     if include_node:
         node_spec=pins['platforms'][architecture]['node']

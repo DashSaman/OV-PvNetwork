@@ -165,12 +165,12 @@ def validate_adopt_package_plan(plan,installed):
         parts=line.split()
         if len(parts)<2:continue
         if parts[0]=='Remv' or (parts[0] in {'Inst','Conf'} and parts[1].split(':')[0] in installed):
-            raise ValueError('adopt package plan would change an existing package; explicit host maintenance is required')
+            raise ValueError('node installation would change an existing package; explicit host maintenance is required')
 
 
 def install_dependencies(mode):
     environment={**os.environ,'DEBIAN_FRONTEND':'noninteractive','NEEDRESTART_MODE':'l'}
-    packages=['ca-certificates','python3','python3-venv','openssl','socat','curl','iptables','iproute2','tcpdump']
+    packages=['ca-certificates','python3','openssl','socat','curl','iptables','iproute2','tcpdump']
     if mode=='fresh':
         packages.extend(['openvpn','easy-rsa'])
     # Never ask apt to upgrade an already running VPN or unrelated package.
@@ -179,7 +179,7 @@ def install_dependencies(mode):
     missing=[name for name in packages if name not in installed]
     if not missing:return
     run(['apt-get','update','--error-on=any','-y'],env=environment)
-    arguments=['apt-get','--no-upgrade','--no-install-recommends','install','-y',*missing]
+    arguments=['apt-get','--no-upgrade','--no-remove','--no-install-recommends','install','-y',*missing]
     plan=run([*arguments[:1],'-s',*arguments[1:]],env=environment)
     validate_adopt_package_plan(plan,installed)
     run(arguments,env=environment)

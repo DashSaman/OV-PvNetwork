@@ -68,6 +68,10 @@ Use a separate release signer and the actual target architecture. The signed Cyc
 
 ## Local acceptance evidence
 
+An isolated Ubuntu 24.04 KVM guest reproduced two failures in the panel's node installer. Passwordless sudo discarded the SSH peer address, then installing the system venv package would have upgraded seven existing packages. The login shell now passes the peer separately to the installer. An explicit source IP still takes precedence. The node extracts the native uv executable from the project's checksum-verified wheel. The package plan still refuses upgrades and removals. The panel installer retains its own Python environment.
+
+The panel deployment API used an isolated administrator fixture, a pinned SSH host key and a private controller CA. It installed and finalized a fresh node with the source IP field empty. The test retrieved a disposable user profile. An OpenVPN client in a separate network namespace with no direct internet route checked 557,056 bytes through the tunnel, queried the pushed DNS resolver and received HTTPS 200 with certificate verification. The guest and client shared one physical host. Public VPS routing, a separate access network and the production control plane have not been tested with these changes.
+
 The login test runs against the built panel with simulated HTTP replies. In `frontend`, run `npx playwright install chromium firefox webkit`, `npm run build` and `node tests/login-accessibility.mjs`. Each engine checks keyboard navigation, the link between the one-time code and its alert, Persian and Arabic digits, recovery text, rate limiting and unavailable service responses. The four layouts span 360 to 1366 pixels. They passed locally. A screen reader on a physical device still needs to confirm what an operator hears.
 
 The two-key pilot now cancels replacement enrollment after recovery. No credential or grant is issued, the previous session remains revoked and retry uses a fresh challenge. The offline SQLite tool rejects reuse of the current field key even when called from Python and limits the staged copy to its owner. No production key was rotated.

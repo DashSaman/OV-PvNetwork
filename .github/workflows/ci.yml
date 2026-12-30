@@ -45,6 +45,20 @@ jobs:
           sudo env TMPDIR=/tmp /usr/bin/python3 -m unittest -v \
             tests.test_protected_artifacts.ArtifactTests.test_signed_installer_refuses_a_mismatched_pin_before_extraction \
             tests.test_protected_artifacts.ArtifactTests.test_isolated_recovery_and_signed_inventory
+      - name: Run the pinned node tool on native ARM64
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, tempfile
+          from pathlib import Path
+          from scripts.pvnetwork_install import download_verified, install_node_uv
+          pins = json.loads(Path('ops/toolchain.json').read_text())
+          with tempfile.TemporaryDirectory() as work:
+              root = Path(work)
+              wheel = download_verified(pins['platforms']['aarch64']['uv'], root)
+              install_node_uv(wheel, pins['uv_version'], root/'bootstrap')
+              version = subprocess.check_output([root/'bootstrap/bin/uv', '--version'], text=True)
+              assert version.split()[:2] == ['uv', pins['uv_version']], 'Unexpected node tool version'
+          PY
       - name: Install the reviewed source twice on a disposable ARM64 guest
         env:
           ARM_BASE: ubuntu@sha256:18b33ff3829707f31ada654a963b9ee35f2e6f0241b964bd17a22a9b330cb63d
