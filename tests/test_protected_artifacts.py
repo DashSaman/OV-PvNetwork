@@ -3,6 +3,7 @@ import io
 import json
 import os
 from pathlib import Path
+import secrets
 import shutil
 import sqlite3
 import subprocess
@@ -69,7 +70,9 @@ class ArtifactTests(unittest.TestCase):
             finally:
                 engine.dispose()
         self.assertEqual(expected["fixture"]["count"], 10000)
-        (source / "env").write_text("JWT_SECRET_KEY=fixture\nPVNETWORK_FIELD_KEY=" + key.decode() + "\n")
+        from dotenv import set_key
+        set_key(source / "env", "JWT_SECRET_KEY", secrets.token_urlsafe(48))
+        set_key(source / "env", "PVNETWORK_FIELD_KEY", key.decode())
         for name in ("source.tar.gz", "runtime.tar.gz"):
             (source / name).write_bytes(b"synthetic recovery data")
         metadata = {"checksums": {p.name: sha256(p) for p in source.iterdir()},
@@ -93,7 +96,7 @@ class ArtifactTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "fingerprint"):
                         artifacts.recover(bundle, target, self.signer, rehearse_postgres=True)
                     self.assertFalse(target.exists())
-        (source / "env").write_text("JWT_SECRET_KEY=wrong-key\n")
+        set_key(source / "env", "PVNETWORK_FIELD_KEY", Fernet.generate_key().decode())
         metadata["checksums"]["env"] = sha256(source / "env")
         (source / "metadata.json").write_text(json.dumps(metadata))
         invalid = self.root / "wrong-key.gpg"
