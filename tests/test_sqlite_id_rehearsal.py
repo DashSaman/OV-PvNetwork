@@ -47,6 +47,61 @@ class RehearsalTests(unittest.TestCase):
         self.assertEqual(inspect_keys(self.copy), inspect_keys(self.snapshot))
         self.assertEqual(before, sha256(self.snapshot))
 
+    def test_login_reseller_visibility_and_subscription_survive_both_directions(self):
+        import os
+        import secrets
+        from urllib.parse import urlencode
+        from unittest.mock import AsyncMock, patch
+        from fastapi import FastAPI
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import Session
+        from backend.auth import auth
+        from backend.auth.hash import hash_password
+        from backend.db.engine import get_db
+        from backend.routers import sub, users
+        from tests.test_node_archive_api import AsgiClient
+        password = secrets.token_hex(18)
+        with closing(sqlite3.connect(self.snapshot)) as db, db:
+            db.execute("INSERT INTO admins(username,password,is_active) VALUES('team',?,1)", (hash_password(password),))
+            db.execute("INSERT INTO users(uuid,name,owner,expiry_date,last_node_usage,is_active,device_limit,used,total) "
+                       "VALUES('unrelated','unrelated','other','2030-01-01',0,1,1,4,50)")
+        def exercise(path):
+            engine = create_engine("sqlite:///" + str(path), connect_args={"check_same_thread": False})
+            def database():
+                with Session(engine) as db:
+                    yield db
+            app = FastAPI()
+            app.include_router(auth.router, prefix="/api")
+            app.include_router(users.router, prefix="/api")
+            app.include_router(sub.router)
+            app.dependency_overrides[get_db] = database
+            client = AsgiClient(app)
+            try:
+                headers = {"origin": "https://test.invalid", "sec-fetch-site": "same-origin", "x-pvnetwork-browser": "1"}
+                login = client.post("/api/login", headers={**headers, "content-type": "application/x-www-form-urlencoded"},
+                                    content=urlencode({"username": "team", "password": password}).encode())
+                self.assertEqual(login.status_code, 200)
+                self.assertTrue(login.json()["browser_session"])
+                headers["cookie"] = login.headers["set-cookie"].split(";")[0]
+                with patch.object(users, "get_display_live_presence", AsyncMock(return_value={})):
+                    listing = client.request("GET", "/api/users/", headers=headers)
+                self.assertEqual([u["name"] for u in listing.json()["data"]], ["demo"])
+                page = client.get(sub.router.prefix + "/demo")
+                self.assertEqual(page.status_code, 200)
+                nonce = page.headers["content-security-policy"].split("'nonce-")[1].split("'")[0]
+                self.assertIn(f'nonce="{nonce}"', page.text)
+                self.assertNotIn(nonce, client.get(sub.router.prefix + "/demo").text)
+                self.assertEqual(client.post("/api/logout", headers=headers).status_code, 200)
+                self.assertEqual(client.request("GET", "/api/users/", headers=headers).status_code, 401)
+            finally:
+                engine.dispose()
+        with patch.dict(os.environ, PVNETWORK_STATE_DIR=str(self.snapshot.parent)):
+            exercise(self.snapshot)
+            stage_copy(self.snapshot, self.copy)
+            exercise(self.copy)
+            sqlite_restore(self.snapshot, self.copy, sqlite_fingerprint(self.snapshot))
+            exercise(self.copy)
+
     def test_history_preview_then_daily_copy(self):
         from scripts.pvnetwork_history import rollup
         stage_copy(self.snapshot, self.copy)
