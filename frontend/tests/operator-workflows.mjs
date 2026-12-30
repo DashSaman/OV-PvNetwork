@@ -14,6 +14,7 @@ const panel = async (language, width, theme) => {
   page.setDefaultTimeout(15000);
   console.log(language, width, theme);
   const mutations = [];
+  let revoked = false;
   let restores = 0;
   await page.addInitScript(({ language, token, theme }) => {
     localStorage.setItem('authToken', token);
@@ -25,7 +26,7 @@ const panel = async (language, width, theme) => {
     const req = route.request();
     const url = new URL(req.url());
     const path = url.pathname;
-    if (req.method() !== 'GET') mutations.push({ path, data: req.postDataJSON() });
+    if (req.method() !== 'GET') mutations.push({ path, data: req.postData() ? req.postDataJSON() : null });
     let json = responseFor(url.href);
     if (path === '/api/operations/jobs') json = ok([job]);
     if (path === '/api/operations/diagnostics') json = ok({
@@ -35,9 +36,13 @@ const panel = async (language, width, theme) => {
     if (path === '/api/backups/') json = ok({ backups: [], backup_retention_days: 10, upload_free_bytes: 1048576 });
     if (path.startsWith('/api/backups/restore/')) { restores++; json = ok({ ...job, state: 'succeeded' }); }
     if (path === '/api/security/') json.data.tokens = [{ id: 1, name: 'Observer', prefix: 'demo', scopes: ['users:read'],
-      expires_at: Math.floor(Date.now()/1000) + 3600, last_used_at: 1700000000 }];
+      revoked_at: revoked ? 1700000001 : null, expires_at: Math.floor(Date.now()/1000) + 3600, last_used_at: 1700000000 }];
     if (path === '/api/security/sessions') json = ok([{ device: 'Firefox', current: true, last_used: 1700000000, expires: 1900000000, ref: 'a' }]);
-    if (path === '/api/security/tokens') json = ok({ token: 'fixture' });
+    if (path === '/api/security/tokens') json = ok({ id: 1, token: 'fixture' });
+    if (path === '/api/security/tokens/1' && req.method() === 'DELETE') {
+      revoked = true;
+      json = ok(null);
+    }
     if (path === '/api/users/') {
       const current = Number(url.searchParams.get('page'));
       const search = url.searchParams.get('search');
@@ -89,6 +94,23 @@ const panel = async (language, width, theme) => {
       assert.ok(Math.abs(expiry - Date.now() / 1000 - 604800) < 30);
       assert.deepEqual(mutations[0].data.scopes, ['users:read']);
     }
+    const revoke = table.getByRole('button', { name: /demo/ });
+    const prompts = [];
+    page.on('dialog', async dialog => {
+      prompts.push(dialog.message());
+      if (prompts.length === 1) await dialog.dismiss(); else await dialog.accept();
+    });
+    await revoke.press('Enter');
+    assert.equal(prompts.length, 1);
+    assert.match(prompts[0], /demo/);
+    assert.doesNotMatch(prompts[0], /fixture|\{\{/);
+    assert.ok(!mutations.some(m => m.path === '/api/security/tokens/1'));
+    await revoke.click();
+    await table.locator('button:disabled').waitFor();
+    await page.getByText(language === 'fa' ? 'کلید API باطل شد.' : 'API key revoked.', { exact: true }).waitFor();
+    assert.equal(prompts.length, 2);
+    assert.ok(revoked);
+    assert.equal(await page.locator('section:has(#api-token-heading) textarea').count(), 0);
     await navigate('/users', '.pagination-btn');
     const next = page.locator('.pagination-btn').last();
     if (width < 1000) await next.tap(); else await next.press('Enter');
@@ -104,7 +126,9 @@ const panel = async (language, width, theme) => {
     await page.locator('.ov-backup-panel input[type=text]').fill('RESTORE');
     assert.ok(await page.locator('.ov-backup-button.danger').isDisabled());
     assert.equal(restores, 1);
-    assert.deepEqual(mutations.map(m => m.path), language === 'en' ? ['/api/security/tokens'] : []);
+    assert.deepEqual(mutations.map(m => m.path), [
+      ...(language === 'en' ? ['/api/security/tokens'] : []), '/api/security/tokens/1',
+    ]);
   } catch (error) {
     console.error(faults, (await page.innerText('body')).slice(-260));
     throw error;

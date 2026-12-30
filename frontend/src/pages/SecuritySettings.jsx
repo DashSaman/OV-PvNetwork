@@ -200,7 +200,7 @@ export default function SecuritySettings() {
   const [sessions, setSessions] = useState(null);
   const [validDays, setValidDays] = useState(30);
   const [selectedScopes, setSelectedScopes] = useState([]);
-  const [token, setToken] = useState('');
+  const [issuedKey, setIssuedKey] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -280,13 +280,18 @@ export default function SecuritySettings() {
     const response = await apiClient.post('/security/tokens', {
       name, scopes: selectedScopes, expires_at: validDays ? Math.floor(Date.now() / 1000) + validDays * 86400 : null,
     }, { timeout: 12000 });
-    setToken(response.data.data.token); setName(''); await load();
+    setIssuedKey({ id: response.data.data.id, token: response.data.data.token });
+    setName(''); await load();
   });
 
-  const revokeToken = tokenId => run(`revoke-${tokenId}`, async () => {
-    await apiClient.delete(`/security/tokens/${tokenId}`, { timeout: 12000 });
-    await load();
-  }, t('feature.saved'));
+  const revokeToken = item => {
+    if (!window.confirm(t('api.confirmRevoke', { prefix: item.prefix }))) return;
+    return run(`revoke-${item.id}`, async () => {
+      await apiClient.delete(`/security/tokens/${item.id}`, { timeout: 12000 });
+      setIssuedKey(current => current?.id === item.id ? null : current);
+      await load();
+    }, t('api.revokedNotice'));
+  };
 
   return <div className="view">
     <div className="view-header"><h2>{t('ui.dbb6d4f17351')}</h2></div>
@@ -351,14 +356,14 @@ export default function SecuritySettings() {
       <button type="button" className="btn" disabled={Boolean(busy)} onClick={() => setSelectedScopes(['users:read'])}>{t('api.onlyRead')}</button>
       {scopes.map(scope => <label key={scope}><input type="checkbox" checked={selectedScopes.includes(scope)} onChange={event => setSelectedScopes(current => event.target.checked ? [...current, scope] : current.filter(value => value !== scope))}/>{scope}</label>)}
       <button type="button" className="btn" disabled={Boolean(busy) || !name || !selectedScopes.length} onClick={createToken}>{t('ui.2d2f4541d99c')}</button>
-      {token && <><textarea aria-label={t('api.once')} readOnly value={token} onFocus={event => event.target.select()}/>
-        <button type="button" className="btn" onClick={() => setToken('')}>{t('api.hide')}</button></>}
+      {issuedKey?.token && <><textarea aria-label={t('api.once')} dir="ltr" readOnly value={issuedKey.token} onFocus={event => event.target.select()}/>
+        <button type="button" className="btn" onClick={() => setIssuedKey(null)}>{t('api.hide')}</button></>}
       <div className="table-container" role="region" aria-labelledby="api-token-heading" tabIndex={0}><table>
         <thead><tr>{['ui.6e84ac10f830', 'api.permissions', 'api.until', 'api.last', 'api.state'].map(key =>
           <th key={key} scope="col">{t(key)}</th>)}</tr></thead>
         <tbody>{data.tokens.map(item => {
           const left = item.expires_at ? item.expires_at * 1000 - Date.now() : Infinity;
-          const state = item.revoked_at ? 'ui.57ab5550d820' : left <= 0 ? 'api.expired'
+          const state = item.revoked_at ? 'api.revoked' : left <= 0 ? 'api.expired'
             : left < 7 * 86400000 ? 'api.soon' : 'ui.a733b809d2f1';
           return <tr key={item.id}>
             <td>{item.name}<br/><bdi>{item.prefix}</bdi></td>
@@ -366,7 +371,7 @@ export default function SecuritySettings() {
             <td>{item.expires_at ? new Date(item.expires_at * 1000).toLocaleString() : t('api.indefinite')}</td>
             <td>{item.last_used_at ? new Date(item.last_used_at * 1000).toLocaleString() : t('api.never')}</td>
             <td>{t(state)} <button type="button" disabled={Boolean(busy) || Boolean(item.revoked_at)}
-              onClick={() => revokeToken(item.id)}>{t('ui.e409bf474a5d')}</button></td>
+              onClick={() => revokeToken(item)}>{t('api.revoke')} <bdi>{item.prefix}</bdi></button></td>
           </tr>;
         })}</tbody>
       </table></div>
