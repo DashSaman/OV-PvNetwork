@@ -1,0 +1,66 @@
+# PVNetwork follow-up review
+
+[فارسی](REVIEW-1056.fa.md) · [Review #94](https://github.com/DashSaman/OV-PvNetwork/pull/94) · [Release order](../AGENTS.md#review-queue-following-pvn-1056)
+
+This is a review stack on candidate #93. All 20 items remain open for individual release checks. Keep the published installer pin and deployed services unchanged. Tests use synthetic data, private temporary directories and disposable signing keys.
+
+## What to check in the panel
+
+| Task | Change and scope |
+|---|---|
+| PVN-616 | Users now requests a page, scoped counts, stable sort and literal search. Tests cover 10,000 accounts, ownership changes and an empty last page. Older list responses still work. |
+| PVN-508 | For a new HTTPS sign-in the browser uses a Secure, HttpOnly, SameSite=Strict cookie. Check current and other sessions in Security, then revoke another session. Older bearer clients keep their existing behavior. Verify the trusted proxy preserves HTTPS and origin. |
+| PVN-516 | New API keys require an explicit scope selection. Review expiration, warning and last use. The form defaults to 30 days. Existing keys are unchanged. |
+| PVN-1010 | Subscription scripts use a separate nonce on each response. Check QR, copy, download and keyboard behavior. |
+| PVN-404 | Operations shows disk warnings at 80% and 90%. Growth estimates need at least 24 hours in the same process. With remote PostgreSQL, disk figures cover the panel host only. Daily history rows are an estimate at 48 samples per account. |
+| PVN-442 | Review process memory, error counts and p95/p99 latency over up to 2,048 samples per category. A restart resets these measurements. |
+| PVN-801 | Open the connection checklist and export aggregate diagnostics. Review the export before sharing. Addresses, account names, request paths and secrets are excluded. |
+| PVN-626 | Filter up to 24 recent installation, transfer and restore journals. Reopening the browser resumes status checks without repeating a job. Verify the last result before deciding to retry. |
+| PVN-457 | Diagnostic logs rotate at 8 MiB with three older files. The panel reads at most 64 KiB for the tail. Audit data stays separate. |
+| PVN-625 | Tasks use host-local scheduling locks. Provision a private writable worker directory. Shared request counts require the process environment setting `PVNETWORK_SHARED_LIMITS=1` and private local storage under `/run`. Keep one worker until cross-worker callbacks are validated. |
+| PVN-137 | The browser test measures script requests, compressed bytes, transfer and readiness on cold and warm routes under constrained networking. It uses synthetic API responses. |
+| PVN-938 | Operator workflows cover 13 mobile locales plus Persian and English tablet and desktop. Review long text, focus return and RTL rate units. Some newer labels fall back to English. A real NVDA and VoiceOver review is outstanding. |
+| PVN-890 | Upload preflight checks size and space. The web limit stays at 240 MiB. Larger offline comparisons spill sorted rows to private temporary storage. Reserve free space for temporary files and the copy. |
+
+## Offline exercises
+
+Use the candidate's Python environment on an isolated Linux host. Set the quoted variables to private absolute paths. Each output must be new. Use only a verified offline SQLite snapshot with no sidecars. Keep the original encrypted backup and matching configuration separately. These are independent commands. Run the staging lines only after reviewing the corresponding check. Never point them at a running database.
+
+~~~bash
+python scripts/pvnetwork_sqlite_ids.py "$SNAPSHOT"
+python scripts/pvnetwork_sqlite_ids.py "$SNAPSHOT" --stage "$NEW_DB"
+python scripts/pvnetwork_history.py "$CHECKED_DB" --days 365
+python scripts/pvnetwork_history.py "$CHECKED_DB" --days 365 --stage-daily-copy "$DAILY_DB"
+python scripts/pvnetwork_field_rotation.py "$CHECKED_DB"
+python scripts/pvnetwork_field_rotation.py "$CHECKED_DB" --stage "$REKEYED_DB" --new-key-file "$NEW_KEY_FILE"
+~~~
+
+- **PVN-805** checks seven SQLite ID columns. An exit code of 1 requests schema review. Code 2 means the check could not run. Only the recognized legacy layout can be repaired on a separate copy. Use a copy that passes the check as `CHECKED_DB`.
+- **PVN-836** rehearses sign-in, reseller visibility, subscription access and rollback. In the isolated 1.0.67 → candidate → 1.0.67 exercise, all 120 accounts remained, 80 were visible to the reseller, and the original snapshot hash was unchanged. For a real update, verify the final quiesced backup, current writes and rollback compatibility separately.
+- **PVN-404** previews older usage samples. The optional copy retains the last sample for each user per UTC day outside the selected window. This discards intraday detail on that copy. No automated production purge is enabled.
+- **PVN-518** uses the original configuration for the check. Obtain a fresh independent Fernet key from private storage in a file accessible only to its owner. Rehearse the rewrapped copy with `PVNETWORK_FIELD_KEY` set in its isolated configuration. Verify TOTP, Telegram and router fields before changing the JWT secret. Keep the AnyConnect key separate. Native restores reject a mismatched field key before maintenance. Recover older backups with their original keys offline. Roll back the database and matching configuration together.
+- **PVN-518** for host access, confirm console recovery, a verified backup and the host fingerprint independently. Keep the existing session open. Test a unique replacement key in a second session, update each dependent service, verify health and only then revoke the old access. Work on one host at a time. No live credentials changed.
+- **PVN-809** exercises the panel API, packaging, registration and failed-health rollback with simulated SSH and node responses. For external acceptance use a disposable VPS with a verified snapshot and provider-confirmed host fingerprint. Install from the panel, check public TLS, use a test subscription from a separate network, confirm DNS, egress, traffic accounting and disconnect, then restore the disposable host. Verify active nodes were unaffected.
+- **PVN-504** is a separate virtual-authenticator pilot. With Playwright Chromium installed and `webauthn==3.1.0` in a disposable environment, run `PV_PILOT_PYTHON=/path/to/venv/bin/python node frontend/tests/passkey-pilot.mjs`. Registration, two assertions, a synthetic `users:read` scope and removal are exercised. Enrollment, account recovery and a new operator role in the real panel remain outside this pilot.
+
+## Protected backups and build inventory
+
+**PVN-521** requires independently confirmed full GPG fingerprints. Use separate backup signing and recovery keys. Run the recovery command on an isolated recovery host with the recovery secret and only the signer's public key. Plan for private temporary plaintext storage. A verified SQLite restore is included. PostgreSQL still requires a separate native clone restore. Configure and test off-site storage and periodic recovery separately. The tool does not send files.
+
+~~~bash
+python scripts/pvnetwork_artifacts.py seal "$VERIFIED_BACKUP" "$SEALED" --signer "$BACKUP_SIGNER" --recipient "$RECOVERY"
+python scripts/pvnetwork_artifacts.py recover "$SEALED" "$RESTORED_DIR" --signer "$BACKUP_SIGNER"
+~~~
+
+**PVN-824**
+
+~~~bash
+python scripts/pvnetwork_artifacts.py attest "$ARTIFACT" "$ARTIFACT.amd64.cdx.json" --signer "$RELEASE_SIGNER" --arch amd64
+python scripts/pvnetwork_artifacts.py verify "$ARTIFACT" "$ARTIFACT.amd64.cdx.json" --signer "$RELEASE_SIGNER"
+~~~
+
+Use a separate release signer and the actual target architecture. The signed CycloneDX inventory identifies locked Python and JavaScript dependencies, artifact digest, version and CPU. It does not enumerate every system package on the host. Verify the inventory and its `.sig` on a matching CPU. The independently trusted bootstrap can enforce verification using an absolute public `PVNETWORK_SIGNING_KEYRING` and full `PVNETWORK_SIGNER_FINGERPRINT` together. Only enable this for releases with matching published signatures. Existing public assets remain unchanged.
+
+## Measurements and limits
+
+A local 270.1 MiB SQLite fixture with 61,440 synthetic rows used 30.6 MiB peak process RSS for the fingerprint and verified copy exercise. On the local browser fixture, compressed JavaScript was 157,118 bytes at login and 181,020 bytes for Users. Repeated visits transferred zero script bytes with that cache policy. These measurements depend on workload, hardware and cache policy. They do not measure production traffic. Check the latest commit's tests and independent acceptance evidence before promoting any item.

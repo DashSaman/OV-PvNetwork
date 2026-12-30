@@ -76,6 +76,8 @@ Before implementation, record the task and target release here **and commit/push
 
 This branch stages independent proposals on the unmerged 1.0.68 candidate. Review each task separately and cut only one patch per accepted task, in order. The build identifier stays at the base version during evaluation. This branch is not an installable release. No deployment, live migration, credential replacement, external upload, signing with release keys or production cleanup is authorized by this queue.
 
+Draft #94 records implementation, isolated checks, operational limits and remaining live checks in [English](docs/REVIEW-1056.md) and [فارسی](docs/REVIEW-1056.fa.md). The isolated Linux suite on ad988b6 ran 829 tests with 88 environment skips and no failures. The 1.0.67 round trip and a 270.1 MiB SQLite recovery used synthetic data. All entries remain under review.
+
 - `v1.0.69` — [~] `PVN-805` Offline SQLite ID preflight and staged copy migration.
 - `v1.0.70` — [~] `PVN-836` Rehearsed upgrades and restoration of the previous data snapshot.
 - `v1.0.71` — [~] `PVN-518` Credential replacement checks and recovery procedure.
