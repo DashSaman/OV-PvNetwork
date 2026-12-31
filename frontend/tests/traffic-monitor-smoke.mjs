@@ -56,6 +56,16 @@ try {
       for (let i = 0; i < 4; i++) await refresh();
       await page.waitForFunction(() => Number(document.querySelector('.pv-scrubber').getAttribute('aria-valuemax')) >= 5);
       const size = await slider.getAttribute('aria-valuemax');
+      const traces = page.locator('.ov-node-card').first().locator('.pv-sparkline path[stroke]');
+      await traces.nth(1).waitFor({ state: 'attached' });
+      const [down, up] = await traces.evaluateAll(paths => paths.map(path => ({
+        points: path.getAttribute('d'), dash: path.getAttribute('stroke-dasharray'),
+      })));
+      assert.match(down.points, /^M.+L/);
+      assert.match(up.points, /^M.+L/);
+      assert.notEqual(down.points, up.points);
+      assert.equal(down.dash, null);
+      assert.ok(up.dash);
       mode = 'cached';
       await refresh();
       assert.equal(await slider.getAttribute('aria-valuemax'), size);
