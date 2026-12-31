@@ -1,6 +1,6 @@
 # PVNetwork
 
-**[v1.0.72 candidate · PVN-1060](docs/RELEASE-NOTES-v1.0.72.md)** Since v1.0.71 the dashboard separates live connections from stored billing totals. The server badge stays aligned on narrow cards. Check swap, the number of nodes sampled and the time of the last account check. Open More by touch on phones. [Screenshots](docs/UI-GUIDE.md#candidate-72) · [Install the v72 package](docs/INSTALLATION.md)
+**[v1.0.72 candidate · PVN-1060](docs/RELEASE-NOTES-v1.0.72.md)** Since v1.0.71 the dashboard separates live connections from stored billing totals. The server badge stays aligned on narrow cards. Check swap, the number of nodes sampled and the time of the last account check. Open More by touch on phones. [Screenshots](docs/UI-GUIDE.md#candidate-72) · [Install the v72 package](docs/INSTALLATION.md) · [Deployment checks](docs/DEPLOYMENT-v1.0.72.md)
 
 ![PVNetwork 1.0.72](docs/images/v1.0.72/en/dashboard.png)
 
