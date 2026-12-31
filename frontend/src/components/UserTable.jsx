@@ -4,7 +4,7 @@ import { FiCopy } from 'react-icons/fi';
 import ActionsDropdown from './ActionsDropdown';
 import InlineUserQuickEdit from './InlineUserQuickEdit';
 import './UserTable.css';
-const UserTable = ({ ratesByUuid = {},
+const UserTable = ({ ratesByUuid = {}, uncertain = false, partialNodes = [],
   users,
   onDelete,
   onDownload,
@@ -168,6 +168,8 @@ const UserTable = ({ ratesByUuid = {},
               </td>
             </tr> : users.map(user => {
               const renameBusy = busyUserUuids.includes(user.uuid);
+              const unknown = uncertain || (partialNodes.length > 0 && (!user.node_ids?.length ||
+                user.node_ids.some(id => partialNodes.includes(Number(id)))));
               return <Fragment key={user.uuid || user.name}><tr>
 
                 <td>
@@ -181,7 +183,7 @@ const UserTable = ({ ratesByUuid = {},
 
                     <span className={`live-user-dot ${user.is_online ? t("ui.d54cb1751256") : t("ui.6edebfb387d5")}`} />
 
-                    {user.is_online ? t('online', 'Online') : t('offline', 'Offline')}
+                    {user.is_online ? t('online', 'Online') : unknown ? t('presenceUnknown') : t('offline', 'Offline')}
 
                   </span>
 
@@ -193,10 +195,11 @@ const UserTable = ({ ratesByUuid = {},
                     if (!user.is_online) return <span>—</span>;
                     const r = ratesByUuid[user.uuid] || {};
                     const fmt = b => {
-                      const v = Number(b || 0);
+                      if (b == null || !Number.isFinite(Number(b)) || Number(b) < 0) return '—';
+                      const v = Number(b);
                       if (v >= 1e6) return (v / 1e6).toFixed(1) + " Mbps";
                       if (v >= 1e3) return (v / 1e3).toFixed(0) + " Kbps";
-                      return "0 Kbps";
+                      return v > 0 ? Math.round(v) + " bps" : "0 Kbps";
                     };
                     return <span className="pv-speed-pair">
                       <span className="pv-speed-down">↓ {fmt(r.down)}</span>
@@ -210,7 +213,7 @@ const UserTable = ({ ratesByUuid = {},
 
                   <span dir="ltr" className={`live-connection-count ${user.is_online ? t("ui.fb41c3496423") : ''}`}>
 
-                    {Number(user.online_count || 0)}
+                    {unknown && !user.is_online ? '—' : Number(user.online_count || 0)}
 
                     {' / '}
 

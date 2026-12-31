@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless(shutil.which('bash') and os.name == 'posix', 'requires executable Linux Bash')
 class BootstrapSafetyTests(unittest.TestCase):
-    def run_bootstrap(self, *, checksum_ok=True, version='1.0.41', extra=None):
+    def run_bootstrap(self, *, local=False, checksum_ok=True, version='1.0.41', extra=None):
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder)
             archive = base/'fixture.tar.gz'
@@ -40,6 +40,9 @@ class BootstrapSafetyTests(unittest.TestCase):
             env={**os.environ,'PATH':str(base)+os.pathsep+os.environ['PATH'],
                  'PVNETWORK_REF':'v1.0.41','FIXTURE_ARCHIVE':str(archive),'FIXTURE_HASH':digest,'MARKER':str(marker)}
             args=['bash',str(ROOT/'install.sh')]
+            if local:
+                curl.write_text('#!/bin/sh\nexit 99\n')
+                args.extend(['--local-archive',str(archive),digest,'v1.0.41'])
             if (os.geteuid()!=0 and shutil.which('unshare')
                     and subprocess.run(['unshare','-Ur','--','true'], capture_output=True).returncode == 0):
                 # Exercise the root check in an unprivileged user namespace
@@ -53,6 +56,13 @@ class BootstrapSafetyTests(unittest.TestCase):
                 args=['sudo','-n','env',*(k+'='+v for k,v in values.items()),*args]
             result=subprocess.run(args,env=env,capture_output=True,text=True,timeout=15)
             return result.returncode, marker.exists(), result.stdout+result.stderr
+
+    def test_local_bootstrap_has_no_download_fallback_and_rejects_tampering(self):
+        for valid in (True, False):
+            with self.subTest(valid=valid):
+                code,invoked,output=self.run_bootstrap(local=True,checksum_ok=valid)
+                self.assertEqual(code,0 if valid else 3,output)
+                self.assertEqual(invoked,valid)
 
     def test_corrupt_checksum_never_executes_installer(self):
         code,invoked,output=self.run_bootstrap(checksum_ok=False)

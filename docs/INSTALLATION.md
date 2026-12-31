@@ -1,6 +1,6 @@
 # Install PVNetwork
 
-[Illustrated setup and first connection in Persian](START.fa.md) · These commands target the **v1.0.66 candidate** on a fresh server. [First-run validation](VALIDATION-v1.0.66.md) · [Stable v1.0.37](https://github.com/DashSaman/OV-PvNetwork/releases/tag/v1.0.37)
+The **v1.0.72 delivery package** is for a fresh machine. Compare its SHA256 with the separately delivered value, extract it privately and change into that folder. Keep `install-72.sh` beside `pvnetwork-panel-v1.0.72.tar.gz`. Python 3 and internet access for dependencies are required. The public GitHub channel is separate. This candidate has no public Stable tag. For a running panel, follow [updates and rollback](UPDATES.md).
 
 [فارسی](INSTALLATION.fa.md) · [README](../README.md) · [Illustrated manual](UI-GUIDE.md)
 
@@ -8,24 +8,24 @@
 
 Fresh installation is for an eligible empty panel target. An existing `/opt/pvnetwork-panel`, panel unit/site, nonempty database or occupied required port is a reason to use the existing installation's verified update/adoption path. Do not reinstall over a working panel.
 
-Use Ubuntu 22.04, Ubuntu 24.04 or Debian 12 on x86_64 or ARM64 with at least 1 GiB RAM and 3 GiB free disk. Check curl and sudo access before starting.
+Use Ubuntu 22.04, Ubuntu 24.04 or Debian 12 on x86_64 or ARM64 with at least 1 GiB RAM and 3 GiB free disk. Check Python 3 and sudo access before starting.
 
 ## 2. Install in private Setup Mode
 
 Run this check on the fresh host first. When it prints `PASS`, run the installation command below.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.66/install.sh | sudo bash -s -- --preflight
+sudo bash ./install-72.sh --preflight
 ```
 
 1. Log in with authorized root access. Check existing listeners, services and available resources before starting.
 2. Run the version-pinned bootstrap on the fresh target:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.66/install.sh | sudo bash -s --
+sudo bash ./install-72.sh
 ```
 
-3. Wait for the final verified result. The bootstrap validates the official archive/SHA256 and metadata; the native installer stages tools, dependencies, database, build, service and managed proxy before activation.
+3. Wait for the final verified result. The bootstrap validates the local source archive, SHA256 and version metadata; the native installer stages tools, dependencies, database, build, service and managed proxy before activation.
 4. Read the initial credentials privately from `/etc/pvnetwork-panel/initial-credentials.txt` as root. This mode-0600 file is not intended for installation logs or public issues.
 5. From your own computer, open an encrypted SSH forward, replacing the placeholders with your SSH account and host:
 
@@ -38,13 +38,13 @@ ssh -L 18443:127.0.0.1:18443 USER@SERVER
 <a id="public"></a>
 ## 3. Fresh target with public HTTPS
 
-The v1.0.66 installer prepares the ACME challenge webroot itself and redirects the exact root to the chosen panel path. [Illustrated guide](LAB-INSTALL.fa.md#https)
+The installer prepares the ACME challenge webroot itself and redirects the exact root to the chosen panel path. [Illustrated guide](LAB-INSTALL.fa.md#https)
 
 1. Prepare a real domain with correct DNS and authorized ACME email. Required public ports 80/443 must be free and ACME validation reachable through your existing network policy.
 2. On the eligible fresh target, use:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/DashSaman/OV-PvNetwork/v1.0.66/install.sh | sudo bash -s -- --domain panel.example.com --email operator@example.com
+sudo bash ./install-72.sh --domain panel.example.com --email operator@example.com
 ```
 
 3. Replace the example domain/email first. Until a certificate exists, the owned HTTP site serves ACME challenges and returns 503 for other paths.
@@ -55,7 +55,7 @@ For an existing Setup Mode installation, do not run Fresh Install again to add T
 
 For an interrupted TLS install with a confirmed webroot permission failure, run `sudo install -d -m 0755 /var/lib/pvnetwork-panel/acme /var/lib/pvnetwork-panel/acme/.well-known /var/lib/pvnetwork-panel/acme/.well-known/acme-challenge` and append `--recover` to the same pinned HTTPS command with the original options. Keep the private runtime directory at mode `0700`. Verify issuance with `sudo certbot certificates` and renewal with `sudo certbot renew --dry-run`.
 
-Open the bare HTTPS hostname. The exact root returns a relative 302 to the configured path. The default login is `/panel/login`. On a minimal Ubuntu 24.04 guest with curl and sudo but no Python, the tagged one-liner installed Python, completed certificate issuance and reached the dashboard in one invocation. [Validation](VALIDATION-v1.0.66.md).
+Open the bare HTTPS hostname. The exact root returns a relative 302 to the configured path. The default login is `/panel/login`. The linked public bootstrap test used the historical v1.0.66 build. [Validation](VALIDATION-v1.0.66.md).
 
 ## 4. Verify and add a first node
 

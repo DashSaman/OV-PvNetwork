@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from backend.auth.auth import get_current_user
 from backend.db.engine import get_db
 from backend.db import crud
+from backend.operations.live_presence import get_display_live_presence, scoped_node_totals, visible_user_ids
 from backend.schema.output import ResponseModel
 from backend.schema._input import NodeCreate, NodeUpdate
 from backend.node.health import (
@@ -40,13 +41,18 @@ class NodeControlUpdate(BaseModel):
 async def public_nodes_health(
     db: Session = Depends(get_db), user: dict = Depends(get_current_user)
 ):
+    snapshot = await get_display_live_presence()
     data = await build_nodes_health(db)
+    allowed = None if user["type"] == "main_admin" else visible_user_ids(
+        db, user["username"], snapshot["counts_by_uuid"]
+    )
+    totals = scoped_node_totals(snapshot, allowed)
     safe = [{
         "id": item.get("id"), "name": item.get("name"),
         "health": item.get("health"), "enabled": item.get("enabled"),
         "drain": item.get("drain"),
-        "online_users": item.get("central_online_users", 0),
-        "active_sessions": item.get("central_active_sessions", 0),
+        "online_users": totals.get(item["id"], (None, None))[0],
+        "active_sessions": totals.get(item["id"], (None, None))[1],
         "eligible": item.get("eligible_for_new_connections", False),
     } for item in data]
     return ResponseModel(success=True, msg="Public node health retrieved", data=safe)
@@ -67,9 +73,10 @@ async def get_nodes_health(
             data=None,
         )
 
-    data = await build_nodes_health(
-        db
-    )
+    totals = scoped_node_totals(await get_display_live_presence())
+    data = await build_nodes_health(db)
+    for item in data:
+        item["managed_online_users"], item["managed_sessions"] = totals.get(item["id"], (None, None))
 
     return ResponseModel(
         success=True,

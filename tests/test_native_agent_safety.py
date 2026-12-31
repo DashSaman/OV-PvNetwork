@@ -12,6 +12,28 @@ class NativeAgentSafetyTests(unittest.TestCase):
         result=subprocess.run([sys.executable,'-c',"import sys;sys.path.insert(0,'node-agent');"+code],cwd=ROOT,env={**os.environ,'API_KEY':'ci-node-key-not-production-32bytes'},capture_output=True,text=True)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 
+    def test_dashboard_distinguishes_unreadable_partial_empty_and_duplicate_sessions(self):
+        self.child(r"""
+import asyncio, tempfile, pathlib
+from types import SimpleNamespace
+from unittest.mock import patch
+from core.routers import router as r
+with tempfile.TemporaryDirectory() as d:
+ p = pathlib.Path(d) / 'status'
+ with patch.object(r, '_pvnetwork_openvpn_status_file', return_value=str(p)):
+  read = r._pvnetwork_openvpn_online_snapshot
+  assert read()['online_sessions'] is None
+  p.write_text('TITLE,OpenVPN\n')
+  assert read()['online_count'] is None
+  p.write_text('TITLE,OpenVPN\nEND\n')
+  assert read()['online_count'] == 0
+  p.write_text('CLIENT_LIST,demo,127.0.0.1:1234,ip,,100,50,now,1\n' * 2 + 'END\n')
+  assert read()['online_count'] == 1 and read()['online_sessions'] == 2
+  with patch.object(r.psutil, 'swap_memory', return_value=SimpleNamespace(total=100, used=22, percent=22)):
+   data = asyncio.run(r.get_status(SimpleNamespace(set_new_setting=False))).data
+   assert data['swap_percent'] == 22 and data['swap_used'] == 22 and data['swap_total'] == 100
+""")
+
     def test_parallel_sessions_have_summed_integer_rx_tx_totals(self):
         self.child("import tempfile,pathlib;from core.service import user_managment as m;d=tempfile.TemporaryDirectory();p=pathlib.Path(d.name)/'status';p.write_text('CLIENT_LIST,demo,addr,ip,,100,50,now,1\\nCLIENT_LIST,demo,addr2,ip2,,200,80,now,2\\n');m.settings.openvpn_status_file=str(p);v=m.get_users_usage().model_dump();assert v['users']['demo']==430;assert v['users_rx']['demo']==300;assert v['users_tx']['demo']==130;assert isinstance(v['users']['demo'],int)")
 

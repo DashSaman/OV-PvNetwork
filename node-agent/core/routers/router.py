@@ -134,51 +134,13 @@ def _pvnetwork_openvpn_status_file():
 
 
 def _pvnetwork_openvpn_online_snapshot():
+    from core.service.accounting import status_samples
+
     path = _pvnetwork_openvpn_status_file()
-
-    common_names = set()
-    sessions = 0
-
-    try:
-        with open(
-            path,
-            "r",
-            encoding="utf-8",
-            errors="ignore",
-        ) as status_file:
-
-            for raw in status_file:
-                if not raw.startswith(("CLIENT_LIST,", "CLIENT_LIST\t")):
-                    continue
-
-                parts = raw.rstrip(
-                    "\r\n"
-                ).split("\t" if "\t" in raw else ",")
-
-                if len(parts) < 2:
-                    continue
-
-                common_name = parts[1].strip()
-
-                if (
-                    common_name
-                    and common_name != "UNDEF"
-                ):
-                    sessions += 1
-                    common_names.add(
-                        common_name
-                    )
-
-    except Exception:
-        return {
-            "online_count": 0,
-            "online_sessions": 0,
-            "openvpn_status_file": path,
-        }
-
+    samples = status_samples(path, require_complete=True)
     return {
-        "online_count": len(common_names),
-        "online_sessions": sessions,
+        "online_count": len({row["name"] for row in samples}) if samples is not None else None,
+        "online_sessions": len(samples) if samples is not None else None,
         "openvpn_status_file": path,
     }
 
@@ -237,6 +199,12 @@ async def get_status(request: SetSettingsModel, api_key: str = Depends(check_api
     if native_manager() is not None:status['configuration_transaction']='v1'
     cpu_usage = psutil.cpu_percent()
     memory_info = psutil.virtual_memory()
+    try:
+        swap = psutil.swap_memory()
+        status.update(swap_total=swap.total, swap_used=swap.used,
+                      swap_percent=swap.percent if swap.total else None)
+    except (OSError, NotImplementedError, AttributeError):
+        pass
     status.update(
         {
             "cpu_usage": cpu_usage,

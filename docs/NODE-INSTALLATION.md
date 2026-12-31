@@ -1,8 +1,10 @@
 # Add and verify a PVNetwork node
 
+**v1.0.72** · Verify panel HTTPS before automatic installation. Switching to manual registration clears SSH secrets. Updating the panel leaves running nodes in place.
+
 [فارسی](NODE-INSTALLATION.fa.md) · [Web manual](UI-GUIDE.md#4-nodes)
 
-![Node deployment form](images/v1.0.54/en/desktop/node-create.png)
+![Node deployment form](images/v1.0.72/en/add-node.png)
 
 ## 1. Prepare the target and SSH trust
 
@@ -43,3 +45,9 @@ The panel builds the compatible node bundle from reviewed repository source. It 
 Drain before intended maintenance, inspect scoped reconcile/repair jobs and wait for verified results. Agent code upgrade is separate from VPN recreation. Use [node archives](NODE-ARCHIVES-CANDIDATE.md) for owned backups/restore/recovery. Do not delete/recreate a working node to bypass a failed job or last-node guard.
 
 [Phone form](images/v1.0.54/en/mobile/node-create.png) · [Phone inventory](images/v1.0.54/en/mobile/nodes.png) · [Fleet guide](UI-GUIDE.md#8-advanced-node-management)
+
+## Connected but websites do not open
+
+1. Try a hostname and a known working HTTPS IP from the same client. If the IP works and only hostnames fail, check DNS.
+2. If both fail, inspect server egress, routes, NAT and traffic counters on that VPN. Compare MTUs along nested tunnels. Small requests working while larger transfers stall may indicate a path size problem.
+3. Scope any TCP MSS trial to the measured path with a backup and timed reversal. Avoid using one fixed value across the fleet. Confirm actual browsing and data transfer from a VPN client. A green node badge only confirms an API response.

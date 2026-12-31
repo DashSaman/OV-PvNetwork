@@ -1,5 +1,9 @@
 # Verified installer candidate — PVN-1025
 
+The **v1.0.72 delivery package** is for a fresh machine. Compare its SHA256 with the separately delivered value, extract it privately and change into that folder. Keep `install-72.sh` beside `pvnetwork-panel-v1.0.72.tar.gz`. Python 3 and internet access for dependencies are required. The public GitHub channel is separate. This candidate has no public Stable tag. For a running panel, follow [updates and rollback](UPDATES.md).
+
+[v72 commands and preflight](INSTALLATION.md)
+
 Status: implementation under validation; not a published stable release. The versioned bootstrap must not be advertised as a tested public installation command until its official assets exist and download verification and release gates pass.
 
 ## Fresh installation contract

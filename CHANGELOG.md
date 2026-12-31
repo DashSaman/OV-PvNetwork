@@ -1,3 +1,10 @@
+## v1.0.72 candidate — PVN-1060
+
+- Separate current sessions from accounting history. Scope counts by node and owner, mark incomplete samples and open the filtered online list.
+- Align server badges, restore mobile More touch targets and show SWAP. Correct per-account rate directions and isolate each node's counter window.
+- Protect SSH fields across registration modes. Verify a local installer archive with a pinned digest and fixed version.
+- [English notes](docs/RELEASE-NOTES-v1.0.72.md) · [تغییرات فارسی](docs/RELEASE-NOTES-v1.0.72.fa.md)
+
 ## v1.0.71 candidate — PVN-1059
 
 - Show real network history alongside panel CPU, RAM and disk. Inspect a point, select 30, 60 or 90 seconds, or pause and resume updates. Leave breaks for missed samples.

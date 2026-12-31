@@ -7,9 +7,11 @@ const LiveAreaChart = lazy(() => import('../components/LiveAreaChart'));
 const NodeSparkline = lazy(() => import('../components/NodeSparkline'));
 import { useEffect, useMemo, useRef, useState } from 'react';
 import apiClient from '../services/api';
-import { FiActivity, FiClock, FiCpu, FiDownload, FiHardDrive, FiMoon, FiServer, FiSun, FiPause, FiPlay, FiUsers } from 'react-icons/fi';
+import { FiActivity, FiRepeat, FiClock, FiCpu, FiDownload, FiHardDrive, FiMoon, FiServer, FiSun, FiPause, FiPlay, FiUsers } from 'react-icons/fi';
 import { BsDeviceSsd } from 'react-icons/bs';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import PresenceReport from '../components/PresenceReport';
 
 // PVNETWORK_DASHBOARD_REAL_OPENVPN_ONLINE_V1
 const SAMPLE_INTERVAL = 1000;
@@ -61,20 +63,22 @@ function readMetrics(rows, nodes) {
     const id = Number(info.id);
     if (!allowed.has(id)) continue;
     if (!info.available) {
-      next[id] = { available: false, ready: false };
+      next[id] = { available: false, ready: false, name: info.name };
       continue;
     }
     const ready = Boolean(info.rate_ready)
       && [info.download_bps, info.upload_bps].every(v => v != null && Number.isFinite(Number(v)) && Number(v) >= 0);
     next[id] = {
-      available: true, ready,
+      available: true, ready, name: info.name,
       download: ready ? Number(info.download_bps) : 0,
       upload: ready ? Number(info.upload_bps) : 0,
       traffic_bytes: Number(info.traffic_bytes ?? (Number(info.rx_bytes || 0) + Number(info.tx_bytes || 0))),
       cpu_usage: info.cpu_usage, memory_usage: info.memory_usage,
       api_latency_ms: info.api_latency_ms,
       uptime: info.uptime, network_interface: info.network_interface || '',
-      online_count: Number(info.online_count || 0), online_sessions: Number(info.online_sessions || 0),
+      online_sessions: Number.isSafeInteger(info.online_sessions) && info.online_sessions >= 0
+        ? info.online_sessions : null,
+      swap_total: info.swap_total, swap_percent: info.swap_percent,
     };
   }
   return next;
@@ -105,6 +109,8 @@ function Resources({ stats, serverError, paused, t }) {
     </div>
     <Resource name="CPU" value={stats?.cpu} icon={<FiCpu />} />
     <Resource name="RAM" value={stats?.memory_percent} detail={detail('memory')} icon={<BsDeviceSsd />} />
+    <Resource name="SWAP" value={stats?.swap_total > 0 ? stats.swap_percent : null}
+      detail={stats?.swap_total === 0 ? t('disabled') : detail('swap')} icon={<FiRepeat />} />
     <Resource name={t('chartDisk')} value={stats?.disk_percent} detail={detail('disk')} icon={<FiHardDrive />} />
     <div className="pv-up-since"><FiClock aria-hidden="true" />{t('dashboardUptime')}
       <strong dir="ltr">{stats?.uptime != null ? formatUptime(stats.uptime) : '—'}</strong></div>
@@ -126,11 +132,11 @@ function NodeCard({ node, metric, online, history, stale }) {
   const sampled = Boolean(metric?.ready);
   const status = !metric ? 'dashboardWaiting' : stale ? 'dashboardLastSample'
     : available ? 'ui.c3e839df6084' : 'ui.e01fa717bacc';
-  return <div className="ov-node-card">
+  return <div className="ov-node-card" data-node-id={node.id}>
     <div className="ov-node-header">
       <div className="ov-node-name">
         <span className="pv-stack" aria-hidden="true"><i /><i /><i /></span>
-        <div><strong dir="auto">{node.name}</strong>
+        <div><strong dir="auto">{metric?.name || node.name}</strong>
           <small>{metric?.network_interface || node.protocol?.toUpperCase() || '—'}</small>
         </div>
       </div>
@@ -152,13 +158,14 @@ function NodeCard({ node, metric, online, history, stale }) {
       </div>
     </div>
     <div className="ov-node-facts">
-      <div><span>{t('ui.c3e839df6084')}</span><strong>{available ? online : '—'}</strong></div>
+      <div><span>{t('onlineUsers')}</span><strong>{available ? online : '—'}</strong></div>
       <div><span>{t('ui.3d139ce07b92')}</span><strong dir="ltr">{available ? formatBytes(metric.traffic_bytes) : '—'}</strong></div>
       <div><span>{t('ui.6aafa80cab6f')}</span><strong dir="ltr">{metric?.uptime != null ? formatUptime(metric.uptime) : '—'}</strong></div>
     </div>
-    <div className="ov-node-progress">
+    <div className="ov-node-progress" data-swap={metric?.swap_total > 0}>
       <ProgressLine label="CPU" value={metric?.cpu_usage} />
       <ProgressLine label="RAM" value={metric?.memory_usage} />
+      {metric?.swap_total > 0 && <ProgressLine label="SWAP" value={metric.swap_percent} />}
     </div>
   </div>;
 }
@@ -167,7 +174,9 @@ const ServerStats = () => {
     t
   } = useTranslation();
   const [stats, setStats] = useState(null);
-  const [nodes, setNodes] = useState([]);
+  const [catalog, setCatalog] = useState(null);
+  const [inventory, setInventory] = useState(null);
+  const nodes = useMemo(() => inventory ?? catalog ?? [], [inventory, catalog]);
   const [dashboardError, setDashboardError] = useState('');
   const [serverError, setServerError] = useState('');
   const [nodeMetrics, setNodeMetrics] = useState({});
@@ -227,14 +236,14 @@ const ServerStats = () => {
         if (active && response.data?.success) {
           setStats(response.data.data);
           setServerError('');
-        }
+        } else if (active && !signal.aborted) setServerError(t('feature.loadFailed'));
       } catch (error) {
         if (active && !signal.aborted) setServerError(nodeRequestError(error, {}, 'Unable to load server information.'));
       }
     };
     const stopServer = startVisiblePolling(fetchServer, 15000);
     return () => { active = false; stopServer(); };
-  }, [paused]);
+  }, [paused, t]);
   useEffect(() => {
     let active = true;
     const fetchNodes = async () => {
@@ -242,18 +251,19 @@ const ServerStats = () => {
         const response = await apiClient.get('/nodes/', {
           timeout: 10000
         });
-        if (active && response.data?.success) {
-          setNodes(response.data.data || []);
-        }
+        if (active) setCatalog(Array.isArray(response.data?.data) ? response.data.data : []);
       } catch (error) {
-        if (active) setDashboardError(nodeRequestError(error, {}, 'Unable to load nodes.'));
+        if (active) {
+          setCatalog([]);
+          setDashboardError(nodeRequestError(error, {}, 'Unable to load nodes.'));
+        }
       }
     };
     fetchNodes();
     return () => { active = false; };
   }, []);
   useEffect(() => {
-    if (!nodes.length || paused) return undefined;
+    if (paused || !catalog) return undefined;
     const pollNodes = async signal => {
       try {
         const response = await apiClient.get('/server/dashboard-live', { signal, timeout: 10000 });
@@ -276,7 +286,14 @@ const ServerStats = () => {
           return;
         }
         lastRead.current = { at, received: performance.now() };
-        const next = readMetrics(payload.nodes, nodes);
+        // A full controller inventory keeps additions, deletions and renames current.
+        // Old collectors omit names. In that case retain the scoped catalog.
+        const current = payload.nodes.every(n => Number.isSafeInteger(n.id) &&
+          typeof n.name === 'string' && typeof n.enabled === 'boolean')
+          ? payload.nodes.map(n => ({ id: n.id, name: n.name, status: n.enabled })) : null;
+        setInventory(current);
+        if (current) setDashboardError('');
+        const next = readMetrics(payload.nodes, current ?? catalog);
         const histories = {};
         let down = 0, up = 0, count = 0;
         for (const [id, metric] of Object.entries(next)) {
@@ -303,23 +320,25 @@ const ServerStats = () => {
       }
     };
     return startVisiblePolling(pollNodes, SAMPLE_INTERVAL);
-  }, [nodes, paused]);
+  }, [catalog, paused]);
   const totals = useMemo(() => {
     let download = 0;
     let upload = 0;
     let traffic = 0;
     let activeNodes = 0;
     let sampledNodes = 0;
-    let nodeOnline = 0;
+    let sessionReports = 0;
     let onlineSessions = 0;
     nodes.forEach(node => {
       const metric = nodeMetrics[node.id];
       if (!metric || !metric.available) {
         return;
       }
-      activeNodes += 1;
-      nodeOnline += Number(metric.online_count || 0);
-      onlineSessions += Number(metric.online_sessions || 0);
+      if (node.status !== false) activeNodes += 1;
+      if (metric.online_sessions !== null) {
+        sessionReports += 1;
+        onlineSessions += metric.online_sessions;
+      }
       traffic += Number(metric.traffic_bytes || 0);
       if (metric.ready) {
         sampledNodes += 1;
@@ -334,11 +353,9 @@ const ServerStats = () => {
       traffic,
       activeNodes,
       sampledNodes,
-      online: presence.online_users !== null
-        && presence.online_users !== undefined
-        && Number.isFinite(Number(presence.online_users))
-        ? Number(presence.online_users)
-        : nodeOnline,
+      online: Number.isSafeInteger(presence.online_users) && presence.online_users >= 0
+        ? presence.online_users : null,
+      sessionReports,
       onlineSessions
     };
   }, [nodes, nodeMetrics, presence]);
@@ -347,6 +364,9 @@ const ServerStats = () => {
   const sampleLabel = paused ? 'chartPaused' : live ? 'ui.2efef14fa30b'
     : sampleFailed && liveReady ? 'dashboardLastSample' : 'dashboardNoLive';
   const received = lastRead.current != null;
+  const partial = Boolean(presence.partial_node_ids?.length);
+  const knownOnline = received && totals.online !== null && (!partial || totals.online > 0 || presence.checked_nodes > 0);
+  const sessionPartial = totals.sessionReports < nodes.filter(node => node.status !== false).length;
   const pauseLabel = t(paused ? 'chartResume' : 'chartPause');
   return <div id="dashboard-view" className="view ovdash" data-theme={themeMode}>
     {(dashboardError || serverError) && <div className="monitor-form">
@@ -368,14 +388,17 @@ const ServerStats = () => {
       </div>
     </div>
     <div className="ov-summary-grid">
-      <MetricBox icon={<FiUsers />} label={t('onlineUsers')} value={received ? Number(totals.online).toLocaleString() : '—'}
-        hint={presence.online_users != null ? t('chartUnique') : t('dashboardWaiting')} />
+      <MetricBox icon={<FiUsers />} label={t('onlineUsers')} value={knownOnline ? totals.online.toLocaleString() : '—'}
+        hint={partial ? t('presencePartial') : knownOnline ? t('chartUnique') : t('dashboardWaiting')} />
       <MetricBox icon={<FiServer />} label={t('nodesActive')} value={received ? totals.activeNodes + ' / ' + nodes.length : '—'}
         hint={received ? t('chartReporting', { count: totals.sampledNodes }) : t('dashboardWaiting')} />
       <MetricBox icon={<FiDownload />} label={t('dashboardTraffic')} value={totals.activeNodes ? formatBytes(totals.traffic) : '—'} hint={t('dashboardCombined')} />
-      <MetricBox icon={<FiActivity />} label={t('dashboardSessions')} value={totals.activeNodes ? totals.onlineSessions : '—'}
-        hint={live ? <>{t('dashboardRefresh')} · <bdi dir="ltr">1 s</bdi></> : t(sampleLabel)} />
+      <MetricBox icon={<FiActivity />} label={t('dashboardSessions')} value={totals.sessionReports ? totals.onlineSessions : '—'}
+        hint={received && sessionPartial ? t('presencePartial') : live ? <>{t('dashboardRefresh')} · <bdi dir="ltr">1 s</bdi></> : t(sampleLabel)} />
     </div>
+    <PresenceReport presence={presence} partial={partial} stale={sampleFailed || paused} sessionsPartial={received && sessionPartial}>
+      <Link to="/users?online=1"><FiUsers aria-hidden="true" />{t('seeOnline')}</Link>
+    </PresenceReport>
     <div className="pv-monitor">
       <section className="ov-hero" aria-label={t('ui.3c303fbd4264')}>
         <div className="pv-traffic-head">
@@ -414,7 +437,9 @@ const ServerStats = () => {
       {nodes.map(node => <NodeCard
         key={node.id} node={node} metric={nodeMetrics[node.id]} stale={!live && (paused || sampleFailed)}
         history={nodeHistoryRef.current[node.id]}
-        online={Number(presence.managed_online_by_node?.[node.id] ?? nodeMetrics[node.id]?.online_count ?? 0)}
+        online={presence.failed_node_ids?.includes(Number(node.id)) ? '—' :
+          presence.partial_node_ids?.includes(Number(node.id)) ? t('presenceUnknown') :
+          presence.managed_online_by_node?.[node.id] ?? '—'}
       />)}
     </div>
     <div className="ov-footnote">{t('ui.47ada210814e')}</div>

@@ -12,6 +12,8 @@ import SelectNodeForDownloadModal from '../components/SelectNodeForDownloadModal
 import DomainHistoryModal from '../components/DomainHistoryModal';
 import RenameUserModal from '../components/RenameUserModal';
 import UserStatCard from '../components/UserStatCard';
+import PresenceReport from '../components/PresenceReport';
+import { useSearchParams } from 'react-router-dom';
 import Pagination from '../components/Pagination';
 import { FiSearch } from 'react-icons/fi';
 import { BsPersonFill, BsPersonCheckFill, BsPersonXFill } from 'react-icons/bs';
@@ -21,7 +23,10 @@ const ITEMS_PER_PAGE = 10;
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 const UserManagement = () => {
   const [users, setUsers] = useState([]);
-  const [presenceOnline, setPresenceOnline] = useState(null);
+  const [report, setReport] = useState(null);
+  const [stale, setStale] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const onlyOnline = searchParams.get('online') === '1';
   const [presenceRates, setPresenceRates] = useState({});
   const [nodes, setNodes] = useState([]);
   const [subscriptionSettings, setSubscriptionSettings] = useState(null);
@@ -77,7 +82,6 @@ const UserManagement = () => {
     const request = new AbortController();
     listRequest.current = request;
     if (showLoading) setIsLoading(true);
-    const previousPresence = latestPresence.current;
     try {
       const response = await apiClient.get('/users/', { signal: request.signal });
       if (request.signal.aborted) return;
@@ -85,7 +89,7 @@ const UserManagement = () => {
         throw new Error(t('feature.loadFailed'));
       }
       const received = response.data.data;
-      setUsers(previousPresence !== latestPresence.current
+      setUsers(latestPresence.current
         ? mergePresence(received, latestPresence.current) : received);
       setHasLoadedUsers(true);
       setListError('');
@@ -101,16 +105,21 @@ const UserManagement = () => {
   const fetchPresence = async signal => {
     try {
       const response = await apiClient.get('/users/presence', { signal });
-      if (signal.aborted || !response.data?.success) return;
-      const payload = response.data.data || {};
+      if (signal.aborted) return;
+      const payload = response.data?.data || {};
       const counts = payload.counts_by_uuid;
-      if (!counts || typeof counts !== 'object' || Array.isArray(counts)) return;
+      if (!response.data?.success || !counts || typeof counts !== 'object' || Array.isArray(counts)) {
+        latestPresence.current = null;
+        setStale(true);
+        return;
+      }
       latestPresence.current = counts;
-      setPresenceOnline(Number(payload.online_users || 0));
+      setReport(payload);
+      setStale(false);
       setPresenceRates(payload.rates_bps_by_uuid || {});
       setUsers(previous => mergePresence(previous, counts));
     } catch {
-      // Keep the last good presence snapshot on transient polling failures.
+      if (!signal.aborted) { latestPresence.current = null; setStale(true); }
     }
   };
   const fetchNodes = async () => {
@@ -201,21 +210,20 @@ const UserManagement = () => {
   const userStats = useMemo(() => {
     const activeUsersCount = users.filter(user => user.is_active).length;
     const inactiveUsersCount = users.length - activeUsersCount;
-    const rowOnlineUsersCount = users.filter(user => user.is_online).length;
-    const onlineUsersCount = Number.isFinite(presenceOnline) ? presenceOnline : rowOnlineUsersCount;
+    const onlineUsersCount = users.filter(user => user.is_online).length;
     return {
       total: users.length,
       online: onlineUsersCount,
       active: activeUsersCount,
       inactive: inactiveUsersCount
     };
-  }, [users, presenceOnline]);
+  }, [users]);
 
   // Filter, sort and then paginate users.
   const filteredUsers = useMemo(() => {
     const needle = searchTerm.toLowerCase();
     const filtered = users.filter(user =>
-      String(user.name || '')
+      (!onlyOnline || user.is_online) && String(user.name || '')
         .toLowerCase()
         .includes(needle)
     );
@@ -355,7 +363,7 @@ const UserManagement = () => {
           );
       }
     });
-  }, [users, searchTerm, sortMode]);
+  }, [users, searchTerm, sortMode, onlyOnline]);
 
   const totalPages = Math.ceil(
     filteredUsers.length /
@@ -700,7 +708,7 @@ const UserManagement = () => {
       }} />} label={t('totalUsers')} value={userStats.total} color="#90caf9" className="card-dark" />
         <UserStatCard icon={<BsPersonCheckFill style={{
         fontSize: 28
-      }} />} label={t('onlineUsers', 'Online Users')} value={userStats.online} color="#00e5ff" className="card-dark" />
+      }} />} label={t('onlineUsers', 'Online Users')} value={report?.partial && report.checked_nodes === 0 && !userStats.online ? '—' : userStats.online} color="#00e5ff" className="card-dark" />
         <UserStatCard icon={<BsPersonCheckFill style={{
         fontSize: 28
       }} />} label={t('activeUsers')} value={userStats.active} color="#43a047" className="card-dark" />
@@ -709,6 +717,14 @@ const UserManagement = () => {
       }} />} label={t('inactiveUsers')} value={userStats.inactive} color="#e53935" className="card-dark" />
       </div>
 
+      <PresenceReport presence={report} partial={report?.partial} stale={stale}>
+        <button type="button" aria-pressed={onlyOnline} onClick={() => {
+          const next = new URLSearchParams(searchParams);
+          if (onlyOnline) next.delete('online'); else next.set('online', '1');
+          setSearchParams(next, { replace: true });
+          setCurrentPage(1);
+        }}>{t('onlyOnline')}</button>
+      </PresenceReport>
       <div className="search-pagination-controls">
         <div className="search-container">
           <FiSearch className="search-icon" />
@@ -746,7 +762,7 @@ const UserManagement = () => {
         <Pagination currentPage={page} totalPages={totalPages} onPageChange={setCurrentPage} />
       </div>
 
-      <UserTable users={paginatedUsers} ratesByUuid={presenceRates} isLoading={isLoading} onDelete={handleDelete} onDownload={handleOpenDownloadModal} onAnyConnect={handleOpenAnyConnect} onRouterOpenVpn={handleOpenRouterOpenVpn} routerOpenVpnNodeIds={routerHealthyNodeIds} onToggleAnyConnect={handleToggleAnyConnect} anyConnectBusy={anyConnectBusy} onEdit={handleEdit} onRenew={handleRenew} onToggleStatus={handleToggleStatus} onResetUsage={handleResetUsage} onViewDomainHistory={handleOpenDomainHistory} canViewDomainHistory={userRole === 'main_admin'} canDeleteUnlimited={userRole === 'main_admin'} getSubscriptionLink={getSubscriptionLink} availableNodes={nodes} userRole={userRole} onQuickSave={handleQuickSave} onRename={handleOpenRename} busyUserUuids={Object.keys(busyRenameJobs)} />
+      <UserTable users={paginatedUsers} uncertain={stale || (report?.partial && !report.partial_node_ids?.length)} partialNodes={report?.partial_node_ids} ratesByUuid={presenceRates} isLoading={isLoading} onDelete={handleDelete} onDownload={handleOpenDownloadModal} onAnyConnect={handleOpenAnyConnect} onRouterOpenVpn={handleOpenRouterOpenVpn} routerOpenVpnNodeIds={routerHealthyNodeIds} onToggleAnyConnect={handleToggleAnyConnect} anyConnectBusy={anyConnectBusy} onEdit={handleEdit} onRenew={handleRenew} onToggleStatus={handleToggleStatus} onResetUsage={handleResetUsage} onViewDomainHistory={handleOpenDomainHistory} canViewDomainHistory={userRole === 'main_admin'} canDeleteUnlimited={userRole === 'main_admin'} getSubscriptionLink={getSubscriptionLink} availableNodes={nodes} userRole={userRole} onQuickSave={handleQuickSave} onRename={handleOpenRename} busyUserUuids={Object.keys(busyRenameJobs)} />
       </>}
       {isAddModalOpen && <AddUserModal onClose={() => setIsAddModalOpen(false)} onUserAdded={handleUserAdded} userRole={userRole} anyConnectDefaultEnabled={Boolean(anyConnectSettings.default_enabled)} nodes={nodes} />}
       {isEditModalOpen && <EditUserModal user={selectedUser} onClose={() => setIsEditModalOpen(false)} onUserUpdated={handleUserUpdated} userRole={userRole} />}

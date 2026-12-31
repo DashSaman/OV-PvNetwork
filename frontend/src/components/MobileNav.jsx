@@ -34,11 +34,11 @@ const MobileNav = () => {
       }
     };
 
-    document.addEventListener('mousedown', onPointerDown, true);
+    document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown, true);
     moreRef.current?.querySelector('[role="menuitem"]')?.focus();
     return () => {
-      document.removeEventListener('mousedown', onPointerDown, true);
+      document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown, true);
     };
   }, [moreOpen]);
@@ -78,7 +78,7 @@ const MobileNav = () => {
           </button>
 
           {moreOpen && (
-            <div id="mobile-more-menu" className="mobile-more-menu" role="menu" onKeyDown={event => {
+            <div id="mobile-more-menu" className="mobile-more-menu" role="menu" aria-label={t('more', 'More')} onKeyDown={event => {
               const items = [...moreRef.current.querySelectorAll('[role="menuitem"]')];
               const index = items.indexOf(document.activeElement);
               let next;

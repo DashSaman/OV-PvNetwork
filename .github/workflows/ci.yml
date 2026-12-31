@@ -195,6 +195,7 @@ jobs:
           node tests/panel-efficiency-smoke.mjs
           node tests/golden-shield-smoke.mjs
           node tests/traffic-monitor-smoke.mjs
+          node tests/presence-navigation-smoke.mjs
           node tests/online-user-truth-smoke.mjs
           node tests/responsive-smoke.mjs
           node tests/inline-quick-edit-smoke.mjs

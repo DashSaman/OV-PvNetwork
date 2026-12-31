@@ -53,8 +53,10 @@ def inside(expected):
     bootstrap = Path('/input/verified-bootstrap.sh')
     if bootstrap.exists():
         environment['PVNETWORK_REF'] = 'v' + version
-    entry = bootstrap if bootstrap.exists() else source / 'install-local.sh'
-    installed = subprocess.run(['bash', str(entry), '--non-interactive'],
+    entry = ['bash', str(bootstrap)] if bootstrap.exists() else [
+        'bash', str(source / 'install.sh'), '--local-archive', str(archive), expected, 'v' + version
+    ]
+    installed = subprocess.run([*entry, '--non-interactive'],
                                env=environment, capture_output=True, text=True, timeout=2400)
     # Do not upload raw logs or generated credentials/PKI to a public CI artifact.
     diagnostic = Path('/root/pvnetwork-native-install.log')
@@ -97,7 +99,7 @@ def inside(expected):
     protected = [app / '.env', app / 'data/pvnetwork-panel.db']
     before = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in protected}
     pids = run(['systemctl', 'show', 'pvnetwork-panel.service', 'nginx.service', '-p', 'MainPID'], capture_output=True, text=True).stdout
-    repeated = run(['bash', source / 'install-local.sh', '--non-interactive'], env=environment, capture_output=True, text=True)
+    repeated = run([*entry, '--non-interactive'], env=environment, capture_output=True, text=True)
     assert 'already installed' in repeated.stdout
     assert before == {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in protected}
     assert pids == run(['systemctl', 'show', 'pvnetwork-panel.service', 'nginx.service', '-p', 'MainPID'], capture_output=True, text=True).stdout

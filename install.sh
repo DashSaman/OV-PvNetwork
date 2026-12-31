@@ -3,9 +3,22 @@ set -Eeuo pipefail
 umask 077
 REPO="DashSaman/OV-PvNetwork"
 REF="${PVNETWORK_REF:-v1.0.67}"
+LOCAL_ARCHIVE=''
+if [[ "${1:-}" == '--local-archive' ]]; then
+  [[ $# -ge 4 && -f "$2" && ! -L "$2" && "$3" =~ ^[a-f0-9]{64}$ ]] || {
+    echo '[PVNetwork] expected a regular archive, its SHA256 and a fixed version' >&2
+    exit 2
+  }
+  LOCAL_ARCHIVE="$2"
+  LOCAL_SHA="$3"
+  REF="$4"
+  shift 4
+fi
 [[ "$REF" =~ ^v1\.0\.[0-9]+$ ]] || { echo '[PVNetwork] immutable release version required' >&2; exit 2; }
 [[ "${EUID:-$(id -u)}" -eq 0 ]] || { echo '[PVNetwork] run as root' >&2; exit 2; }
-if ! command -v curl >/dev/null || ! command -v python3 >/dev/null; then
+if [[ -n "$LOCAL_ARCHIVE" ]]; then
+  command -v python3 >/dev/null || { echo '[PVNetwork] install Python 3 before local setup' >&2; exit 2; }
+elif ! command -v curl >/dev/null || ! command -v python3 >/dev/null; then
   # With curl | bash -s the remaining installer is still on standard input.
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -y </dev/null
@@ -19,8 +32,13 @@ TMP="$(mktemp -d /tmp/pvnetwork-install.XXXXXX)"
 trap 'rm -rf "$TMP"' EXIT
 ASSET="pvnetwork-panel-${REF}.tar.gz"
 URL="https://github.com/${REPO}/releases/download/${REF}/${ASSET}"
-curl -fL --retry 3 --connect-timeout 10 "$URL" -o "$TMP/$ASSET"
-curl -fL --retry 3 --connect-timeout 10 "$URL.sha256" -o "$TMP/checksum"
+if [[ -n "$LOCAL_ARCHIVE" ]]; then
+  cp -- "$LOCAL_ARCHIVE" "$TMP/$ASSET"
+  printf '%s  %s\n' "$LOCAL_SHA" "$ASSET" > "$TMP/checksum"
+else
+  curl -fL --retry 3 --connect-timeout 10 "$URL" -o "$TMP/$ASSET"
+  curl -fL --retry 3 --connect-timeout 10 "$URL.sha256" -o "$TMP/checksum"
+fi
 # Never let an untrusted checksum select a different local file.
 HASH="$(awk 'NF==2 {print $1}' "$TMP/checksum")"
 [[ "$HASH" =~ ^[a-fA-F0-9]{64}$ && "$(wc -l < "$TMP/checksum")" -eq 1 ]] || { echo '[PVNetwork] malformed release checksum' >&2; exit 3; }

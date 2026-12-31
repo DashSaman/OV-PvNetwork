@@ -307,6 +307,10 @@ async def get_user_presence(
             "rates_bps_by_uuid": rates,
             "online_users": sum(1 for count in counts.values() if count > 0),
             "sample_time": presence.get("sample_time"),
+            "partial": bool(presence.get("partial_node_ids")),
+            "partial_node_ids": presence.get("partial_node_ids") or [],
+            "checked_nodes": presence.get("checked_nodes"),
+            "enabled_nodes": presence.get("enabled_nodes"),
         },
     )
 

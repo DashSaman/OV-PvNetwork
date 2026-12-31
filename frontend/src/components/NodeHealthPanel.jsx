@@ -459,7 +459,7 @@ const NodeHealthPanel = ({
                       borderBottom: '1px solid var(--border-color)',
                     }}
                   >
-                    {node.central_online_users ?? 0}
+                    {node.managed_online_users ?? '—'}
                   </td>
 
                   <td
@@ -468,7 +468,7 @@ const NodeHealthPanel = ({
                       borderBottom: '1px solid var(--border-color)',
                     }}
                   >
-                    {node.central_active_sessions ?? 0}
+                    {node.managed_sessions ?? '—'}
                   </td>
 
                   <td

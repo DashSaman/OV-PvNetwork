@@ -26,7 +26,29 @@ class Transfer(BaseModel):source_node_id:int;target_node_id:int;user_uuids:list[
 def client(n):return NodeRequests(n.address,n.port,n.key,n.tunnel_address or n.address,n.protocol,n.ovpn_port)
 @router.get('/dashboard',response_model=ResponseModel)
 async def dashboard(db:Session=Depends(get_db),u:dict=Depends(get_current_user)):
- main(u);users=db.query(User);nodes=await build_nodes_health(db);now=date.today();data={'users_total':users.count(),'users_active':users.filter(User.is_active.is_(True)).count(),'users_expired':users.filter(User.expiry_date<now).count(),'online_sessions':db.query(ActiveSession).count(),'nodes_total':len(nodes),'nodes_healthy':sum(x.get('health')=='healthy' for x in nodes),'nodes_degraded':sum(x.get('health')=='degraded' for x in nodes),'nodes_offline':sum(x.get('health')=='offline' for x in nodes),'allocated_bytes':int(db.query(func.coalesce(func.sum(User.total),0)).scalar() or 0),'used_bytes':int(db.query(func.coalesce(func.sum(User.used),0)).scalar() or 0)};return ResponseModel(success=True,msg='Operations dashboard',data=data)
+    main(u)
+    nodes = await build_nodes_health(db)
+    total, active, expired, allocated, used = db.query(
+        func.count(User.id),
+        func.count(User.id).filter(User.is_active.is_(True)),
+        func.count(User.id).filter(User.expiry_date < date.today()),
+        func.coalesce(func.sum(User.total), 0),
+        func.coalesce(func.sum(User.used), 0),
+    ).one()
+    sessions = db.query(ActiveSession).join(Node, Node.id == ActiveSession.node_id).filter(
+        Node.status.is_(True), ActiveSession.last_seen >= int(time.time()) - _USER_ONLINE_TTL
+    ).count()
+    data = {
+        "users_total": total, "users_active": active, "users_expired": expired,
+        "online_sessions": sessions, "nodes_total": len(nodes),
+        "nodes_healthy": sum(n.get("health") == "healthy" for n in nodes),
+        "nodes_degraded": sum(n.get("health") == "degraded" for n in nodes),
+        "nodes_offline": sum(n.get("health") == "offline" for n in nodes),
+        "allocated_bytes": int(allocated), "used_bytes": int(used),
+    }
+    return ResponseModel(success=True, msg="Operations dashboard", data=data)
+
+
 @router.get('/users/{uuid}/history',response_model=ResponseModel)
 async def history(uuid:str,days:int=Query(30,ge=1,le=365),db:Session=Depends(get_db),u:dict=Depends(get_current_user)):
  main(u);cut=int(time.time())-days*86400;rows=db.query(UsageHistory).filter(UsageHistory.user_uuid==uuid,UsageHistory.sampled_at>=cut).order_by(UsageHistory.sampled_at).all();return ResponseModel(success=True,msg='Usage history',data=[{'used':x.used,'total':x.total,'sampled_at':x.sampled_at} for x in rows])

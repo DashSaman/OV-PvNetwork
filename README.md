@@ -1,5 +1,9 @@
 # PVNetwork
 
+**[v1.0.72 candidate · PVN-1060](docs/RELEASE-NOTES-v1.0.72.md)** Since v1.0.71 the dashboard separates live connections from stored billing totals. The server badge stays aligned on narrow cards. Check swap, the number of nodes sampled and the time of the last account check. Open More by touch on phones. [Screenshots](docs/UI-GUIDE.md#candidate-72) · [Install the v72 package](docs/INSTALLATION.md)
+
+![PVNetwork 1.0.72](docs/images/v1.0.72/en/dashboard.png)
+
 **[v1.0.71 live monitoring · PVN-1059](docs/RELEASE-NOTES-v1.0.71.md)** Since v1.0.70 you can pause live updates, inspect both traffic directions, compare API response times and see host CPU, memory and disk alongside the chart. The dashboard requested 39% less compressed JavaScript in our [local comparison](docs/PERFORMANCE-v1.0.71.md). [Desktop and mobile views](docs/UI-GUIDE.md#candidate-71) · [Deployment checks](docs/DEPLOYMENT-v1.0.71.md)
 
 **[v1.0.70 interface preview · PVN-1058](docs/RELEASE-NOTES-v1.0.70.md)** Since v1.0.69, the panel uses the gold shield palette, clearer traffic charts and a compact mobile layout. A missed update now shows the last sample. The sign-in animation is optional. [Desktop and phone screenshots](docs/UI-GUIDE.md#candidate-70) · [Verified panel deployment](docs/DEPLOYMENT-v1.0.70.md)
