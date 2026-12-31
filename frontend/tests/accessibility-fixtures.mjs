@@ -23,9 +23,9 @@ function responseFor(url) {
   const path = new URL(url).pathname.replace(/^\/api/, '');
   const ok = (data = {}) => ({ success: true, msg: 'ok', data });
 
-  if (path === '/server/info') return ok({ cpu: 12, memory_percent: 24, memory_total: 100, memory_used: 24, uptime: 7200, disk_percent: 31, disk_total: 100, disk_used: 31 });
+  if (path === '/server/info') return ok({ cpu: 12, swap_percent: 12.5, swap_used: 536870912, swap_total: 4294967296, memory_percent: 24, memory_total: 100, memory_used: 24, uptime: 7200, disk_percent: 31, disk_total: 100, disk_used: 31 });
   if (path === '/server/dashboard-live') return ok({
-    presence: { online_users: 0, central_online_users: 0, direct_fallback_users: 0 },
+    presence: { online_users: 0, central_online_users: 0, direct_fallback_users: 0, checked_nodes: 2, enabled_nodes: 2, sample_time: 1720000000, managed_online_by_node: {1:0,2:0} },
     nodes: [1,2].map(id => ({ id, available: true, rate_ready: true, rx_bytes: 9e9, tx_bytes: 11e9, download_bps: 12e6, upload_bps: 4e6, traffic_bytes: 20e9, cpu_usage: 18, memory_usage: 32, uptime: 7200, online_count: 0, online_sessions: 0 })),
   });
   if (path === '/nodes/health/' || path === '/nodes/health') return ok([]);
@@ -34,6 +34,7 @@ function responseFor(url) {
     { id: 1, name: 'Demo Europe', address: 'node.example.invalid', port: 9090, ovpn_port: 1194, protocol: 'udp', status: true, drain: false, maintenance: false },
     { id: 2, name: 'Demo USA', address: 'node.example.invalid', port: 9090, ovpn_port: 1194, protocol: 'udp', status: true, drain: false, maintenance: false },
   ]);
+  if (path === '/users/presence') return ok({ counts_by_uuid: {}, online_users: 0, checked_nodes: 2, enabled_nodes: 2, sample_time: 1720000000 });
   if (path.includes('/users/online')) return ok({ total: 0, per_node: {} });
   if (path === '/users/' || path === '/users') return ok([demoUser]);
   if (path.endsWith('/domain-activity')) return ok({items:[{node_id:1,node_name:'Demo Europe',domain:'docs.example.invalid',hit_count:7,first_seen:1790000000,last_seen:1790000300}],total:1,total_hits:7,page:1,page_size:25});

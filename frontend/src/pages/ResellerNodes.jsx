@@ -8,6 +8,7 @@ const ResellerNodes = () => {
   useEffect(() => startVisiblePolling(async signal => {
     try {
       const response = await apiClient.get('/nodes/public-health/', { signal });
+      if (!response.data?.success || !Array.isArray(response.data.data)) throw new Error();
       if (!signal.aborted) {
         setNodes(response.data.data || []);
         setUnavailable(false);
@@ -24,7 +25,7 @@ const ResellerNodes = () => {
         <div className="admin-card-header"><div className="admin-info">
           <h4 className="admin-username">{node.name}</h4>
           <div className="admin-stats"><span>{t("ui.372c3f95267f")}{node.health === 'healthy' ? t("ui.c3e839df6084") : node.health}</span></div>
-          <div className="admin-stats"><span>{t("ui.56f91b9b56b4")}{node.online_users || 0}</span></div>
+          <div className="admin-stats"><span>{t("ui.56f91b9b56b4")}{node.online_users ?? '—'}</span></div>
           <div className="admin-stats"><span>{node.eligible ? t("ui.2b068ac2d28d") : t("ui.a840afd3822c")}</span></div>
         </div></div>
       </div>)}

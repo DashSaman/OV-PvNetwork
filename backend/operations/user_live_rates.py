@@ -31,7 +31,7 @@ _samples: "deque[tuple[float, dict]]" = deque(maxlen=MAX_SAMPLES)
 
 
 def _fetch_usage(client: NodeRequests) -> dict | None:
-    data = client.get_users_usage()
+    data = client.get_users_usage(timeout=(1.0, 2.5))
     if isinstance(data, dict) and isinstance(data.get("users"), dict):
         return data
     return None
@@ -48,18 +48,15 @@ def _node_clients():
     db = sessionLocal()
     try:
         nodes = db.query(Node).filter(Node.status.is_(True)).all()
-        return [
-            (
-                str(n.name),
-                NodeRequests(
-                    address=str(n.address),
-                    port=int(n.port),
-                    api_key=str(n.key),
-                    tunnel_address=str(n.tunnel_address or n.address),
-                ),
-            )
-            for n in nodes
-        ]
+        clients = []
+        for n in nodes:
+            try:
+                client = NodeRequests(address=str(n.address), port=int(n.port), api_key=str(n.key),
+                                      tunnel_address=str(n.tunnel_address or n.address))
+            except (ValueError, OSError, RuntimeError):
+                continue
+            clients.append((int(n.id), str(n.name), client))
+        return clients
     finally:
         db.close()
 
@@ -97,24 +94,19 @@ async def _sample_all() -> dict:
         return totals, rx_map, tx_map
 
     results = await asyncio.gather(
-        *(one(name, client) for name, client in specs),
+        *(one(name, client) for _, name, client in specs),
         return_exceptions=True,
     )
 
-    combined: dict[str, float] = {}
-    rx_all: dict[str, float] = {}
-    tx_all: dict[str, float] = {}
-    for result in results:
+    # Compare one node's counters only to the same node. A recovered node
+    # must never contribute its entire historical ledger as a traffic spike.
+    sample = {"total": {}, "rx": {}, "tx": {}}
+    for (node_id, _, _), result in zip(specs, results):
         if not isinstance(result, tuple):
             continue
-        totals, rx_map, tx_map = result
-        for username, value in totals.items():
-            combined[username] = combined.get(username, 0.0) + value
-        for username, value in rx_map.items():
-            rx_all[username] = rx_all.get(username, 0.0) + value
-        for username, value in tx_map.items():
-            tx_all[username] = tx_all.get(username, 0.0) + value
-    return {"total": combined, "rx": rx_all, "tx": tx_all}
+        for axis, values in zip(("total", "rx", "tx"), result):
+            sample[axis].update({(node_id, name): value for name, value in values.items()})
+    return sample
 
 
 def _uuid_map(names: list[str]) -> dict[str, str]:
@@ -170,10 +162,11 @@ async def get_user_live_rates() -> dict:
                 def delta(which: str) -> dict[str, float]:
                     out: dict[str, float] = {}
                     ref_map = ref_maps.get(which) or {}
-                    for username, value in current.get(which, {}).items():
-                        before = ref_map.get(username)
+                    for key, value in current.get(which, {}).items():
+                        before = ref_map.get(key)
                         if before is not None and value >= before:
-                            out[username] = (value - before) / elapsed
+                            username = key[1] if isinstance(key, tuple) else key
+                            out[username] = out.get(username, 0.0) + (value - before) / elapsed
                     return out
 
                 rates_total = delta("total")
@@ -191,11 +184,13 @@ async def get_user_live_rates() -> dict:
             uuid = mapping.get(username)
             if not uuid or total_bps <= 0:
                 continue
-            down = rates_rx.get(username, 0.0)
-            up = rates_tx.get(username, 0.0)
+            # OpenVPN's byte counters use the server perspective. The user
+            # downloads what the server sent and uploads what it received.
+            down = rates_tx.get(username, 0.0)
+            up = rates_rx.get(username, 0.0)
             by_uuid[uuid] = {
-                "down": round(down * 8, 1),
-                "up": round(up * 8, 1),
+                "down": round(down * 8, 1) if username in rates_tx else None,
+                "up": round(up * 8, 1) if username in rates_rx else None,
                 "total": round(total_bps * 8, 1),
             }
 

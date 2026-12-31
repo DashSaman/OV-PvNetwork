@@ -125,6 +125,26 @@ class PanelRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.db.commit()
         self.assertFalse(live_presence.visible_user_ids(self.db, "alice", ids))
 
+    async def test_operations_and_presence_ignore_disabled_nodes_and_expired_rows(self):
+        from backend.db.models import ActiveSession, Node
+        from backend.routers import operations
+        now = int(time.time())
+        for node in (1, 2):
+            self.db.add(Node(id=node, name=str(node), address="lab.invalid", port=9090, key="demo",
+                             status=node == 1, protocol="udp", ovpn_port=1194))
+        self.db.flush()
+        for i, (node, age) in enumerate([(1, 0), (1, 120), (2, 0)]):
+            self.db.add(ActiveSession(session_id=str(i), user_uuid="a", node_id=node, common_name="alpha",
+                                      remote_addr=str(i), acquired_at=now - 124, last_seen=now - age))
+        self.db.commit()
+        with patch.object(operations, "build_nodes_health", AsyncMock(return_value=[])):
+            result = (await operations.dashboard(self.db, OWNER)).data
+        self.assertEqual((result["users_total"], result["users_active"], result["online_sessions"]), (2, 2, 1))
+        self.assertEqual((result["used_bytes"], result["allocated_bytes"]), (54, 100))
+        with patch.object(live_presence, "SessionLocal", self.Session):
+            _, central, _ = live_presence._db_snapshot()
+        self.assertEqual(central, {1: {"a": (1, 0)}})
+
     async def test_no_uuid_read_for_cold_or_idle_rate_samples(self):
         with patch.dict(user_live_rates._cache, {}, clear=True), patch.object(user_live_rates, "_samples", deque()), \
                 patch.object(user_live_rates, "_sample_all", AsyncMock(return_value={"total": {"alpha": 1}})), \

@@ -19,8 +19,12 @@ try {
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       const mutations = [];
+      const payloads = [];
       await page.route('**/api/**', async route => {
-        if (route.request().method() !== 'GET') mutations.push(route.request().url());
+        if (route.request().method() !== 'GET') {
+          mutations.push(new URL(route.request().url()).pathname);
+          payloads.push(route.request().postDataJSON());
+        }
         const path = new URL(route.request().url()).pathname;
         let data = {};
         if (/\/nodes\/?$|\/nodes\/health\/?$|\/users\/?$/.test(path)) data = [];
@@ -51,6 +55,18 @@ try {
         assert.equal(await page.locator('html').getAttribute('dir'), language === 'fa' ? 'rtl' : 'ltr');
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
         assert.deepEqual(mutations, []);
+        await modal.locator('#ssh_password').fill('fixture-hidden-secret');
+        await deployment.selectOption('manual');
+        await modal.locator('#name').fill('Demo');
+        await modal.locator('#address').fill('node.example.invalid');
+        await modal.locator('#key').fill('manual-fixture-key');
+        const sent = page.waitForRequest(request => request.method() === 'POST');
+        await modal.locator('button[type="submit"]').click();
+        await sent;
+        await modal.waitFor({ state: 'hidden' });
+        assert.deepEqual(mutations, ['/api/nodes/']);
+        assert.deepEqual(payloads, [{ name: 'Demo', address: 'node.example.invalid', key: 'manual-fixture-key',
+          status: true, set_new_setting: false, protocol: 'udp', port: 9090, ovpn_port: 1194 }]);
         console.log(`PASS node deployment form ${language}/${width}`);
       } catch (error) {
         console.error('Fixture page:', page.url(), errors, (await page.locator('body').innerText()).slice(0, 1200));

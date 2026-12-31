@@ -41,10 +41,12 @@ async def get_settings(
 )
 async def get_server_information(user: dict = Depends(get_current_user)):
     result = await get_server_info()
+    if isinstance(result, ResponseModel):
+        return result
     return ResponseModel(
         success=True,
         msg="Server information retrieved successfully",
-        data=ServerInfo.from_orm(result),
+        data=ServerInfo.model_validate(result),
     )
 
 
@@ -76,11 +78,12 @@ _dashboard_rate_state = {}
 
 
 def _visible_dashboard_payload(payload: dict, user: dict) -> dict:
+    snapshot = payload.get("presence") or {}
+    members = snapshot.get("_members_by_node") or {}
     if user.get("type") == "main_admin":
-        return payload
+        return {**payload, "presence": {k: v for k, v in snapshot.items() if not k.startswith("_")}}
     from backend.db.engine import sessionLocal
     from backend.operations.live_presence import visible_user_ids
-    snapshot = payload.get("presence") or {}
     raw_counts = snapshot.get("counts_by_uuid") or {}
     with sessionLocal() as db:
         allowed = visible_user_ids(db, user["username"], raw_counts.keys())
@@ -88,12 +91,20 @@ def _visible_dashboard_payload(payload: dict, user: dict) -> dict:
     # Publish aggregate capacity fields explicitly. A new global per-user map
     # must not become visible to resellers simply by being added to the cache.
     presence = {key: snapshot[key] for key in (
-        "sample_time", "managed_online_by_node", "unmapped_clients",
-        "unmapped_clients_by_node", "failed_node_ids",
+        "sample_time", "failed_node_ids", "partial_node_ids", "checked_nodes", "enabled_nodes",
     ) if key in snapshot}
+    presence["managed_online_by_node"] = {
+        node: sum(uid in allowed for uid in ids) for node, ids in members.items()
+    }
     presence["counts_by_uuid"] = counts
     presence["online_users"] = sum(1 for count in counts.values() if count > 0)
-    return {**payload, "presence": presence}
+    from backend.operations.live_presence import scoped_node_totals
+    scoped = scoped_node_totals(snapshot, allowed)
+    nodes = []
+    for row in payload.get("nodes", []):
+        online, sessions = scoped.get(row["id"], (None, None))
+        nodes.append({**row, "online_count": online, "online_sessions": sessions})
+    return {**payload, "presence": presence, "nodes": nodes}
 
 
 @router.get("/dashboard-live")
@@ -113,6 +124,8 @@ async def get_dashboard_live(
     # Scope every response separately, including readers that waited on the lock.
     if user.get("type") != "main_admin":
         payload = await asyncio.to_thread(_visible_dashboard_payload, payload, user)
+    else:
+        payload = _visible_dashboard_payload(payload, user)
     return {"success": True, "msg": "Dashboard live metrics retrieved", "data": payload}
 
 
@@ -169,20 +182,24 @@ async def _collect_dashboard():
                 "enabled": False,
             }
 
-        client = NodeRequests(
-            address=spec["address"],
-            port=spec["port"],
-            api_key=spec["key"],
-            tunnel_address=spec["tunnel_address"],
-            protocol=spec["protocol"],
-            ovpn_port=spec["ovpn_port"],
-            set_new_setting=False,
-        )
-        started = time.monotonic()
-        info = client.get_node_info()
-        sampled = time.monotonic()
+        try:
+            client = NodeRequests(
+                address=spec["address"],
+                port=spec["port"],
+                api_key=spec["key"],
+                tunnel_address=spec["tunnel_address"],
+                protocol=spec["protocol"],
+                ovpn_port=spec["ovpn_port"],
+                set_new_setting=False,
+            )
+            started = time.monotonic()
+            info = client.get_node_info()
+            sampled = time.monotonic()
+        except (ValueError, OSError, RuntimeError):
+            # A missing binding or unavailable endpoint must not hide healthy peers.
+            info = None
 
-        if not info:
+        if not isinstance(info, dict) or not info:
             return {
                 "id": spec["id"],
                 "name": spec["name"],
@@ -190,8 +207,14 @@ async def _collect_dashboard():
                 "enabled": True,
             }
 
+        # Status may contain a router list of client identities or local paths.
+        metrics = {k: info[k] for k in (
+            "network_interface", "uptime", "boot_time", "rx_bytes", "tx_bytes",
+            "traffic_bytes", "online_count", "online_sessions", "cpu_usage",
+            "memory_usage", "swap_total", "swap_used", "swap_percent",
+        ) if k in info}
         return {
-            **info,
+            **metrics,
             "id": spec["id"],
             "name": spec["name"],
             "available": True,

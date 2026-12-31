@@ -36,6 +36,9 @@ class ServerInfo(BaseModel):
     memory_total: int
     memory_used: int
     memory_percent: float
+    swap_total: int | None = None
+    swap_used: int | None = None
+    swap_percent: float | None = None
     disk_total: int
     disk_used: int
     disk_percent: float

@@ -1,5 +1,23 @@
 # PVNetwork illustrated operator manual
 
+<a id="candidate-72"></a>
+## Online accounts, node health and swap
+
+1. Check the timestamp and number of checked nodes next to Online Users. One person on two nodes counts once globally and once on each node. A second connection on the same node increases the session count.
+2. Open the online account list and switch off the filter to show everyone again. Resellers see their own accounts. A partial sample means that some identities or metrics could not be verified. A dash means unavailable.
+3. Read the API badge at the top of the node card and the account count below the rates. SWAP appears for the panel host and nodes that report it. Disabled swap and missing measurements have distinct states.
+4. On mobile, sign in as the main administrator and tap More for administrators, operations, security, fleet, monitoring and bandwidth. Tap outside the menu or press Escape to close it.
+
+The screenshots use synthetic data.
+
+![Dashboard](images/v1.0.72/en/dashboard.png)
+
+![Online accounts](images/v1.0.72/en/online-users.png)
+
+![Node status](images/v1.0.72/en/nodes-mobile.png)
+
+![More menu](images/v1.0.72/en/more.png)
+
 <a id="candidate-71"></a>
 ## Working with the v1.0.71 dashboard
 

@@ -439,7 +439,16 @@ html[data-ov-theme] #main-container {
     border-radius: 0;
     bottom: 0;
     border-width: 1px 0 0;
+    /* A filtered rail clips its fixed popup even when it receives focus. */
+    overflow: visible;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
+  #main-container .mobile-more-menu {
+    overscroll-behavior: contain;
+    max-height: min(62dvh, 420px, calc(100dvh - 100px - env(safe-area-inset-bottom)));
+  }
+  #main-container .mobile-more-trigger[aria-expanded=true] { color: var(--accent-color); }
   #main-container .content-wrapper { scroll-padding-block: 145px 100px; }
   #main-container #main-content { padding: 14px clamp(12px,3vw,24px) 35px !important; }
 }
@@ -963,11 +972,12 @@ html[dir=rtl] #dashboard-view .ov-hero-value { text-align: right; }
   min-width: 0;
   align-items: center;
   flex: 1;
-  padding-block: 10px;
+  padding-block: 5px;
   --gauge: var(--chart-down-stroke);
 }
 .pv-resource:nth-child(3) { --gauge: var(--chart-up-stroke); }
-.pv-resource:nth-child(4) { --gauge: var(--accent-color); }
+.pv-resource:nth-child(4) { --gauge: var(--success-color, #138773); }
+.pv-resource:nth-child(5) { --gauge: var(--accent-color); }
 .pv-resource[data-high=true] { --gauge: var(--danger-color); }
 .pv-resource .pv-gauge {
   position: relative;
@@ -1009,7 +1019,40 @@ html[dir=rtl] .pv-up-since strong { margin-inline: 0 auto; }
   grid-template-columns: repeat(auto-fit,minmax(min(100%,395px),1fr));
   gap: 16px;
 }
-#dashboard-view .ov-node-card { min-width: 0; padding: 18px 22px 21px; }
+#dashboard-view .ov-node-card { min-width: 0; padding: 18px 22px 21px; container-type: inline-size; }
+#dashboard-view .ov-node-header {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto auto;
+  align-items: start;
+}
+#dashboard-view .ov-node-header > .ov-status-pill {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+#dashboard-view .ov-node-header .ov-node-name { grid-column: 1; grid-row: 1; align-items: start; flex-wrap: nowrap; }
+#dashboard-view .ov-node-name > div { min-width: 0; }
+#dashboard-view .ov-node-header .pv-node-latency {
+  grid-column: 2;
+  grid-row: 1;
+  padding-top: 5px;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+#dashboard-view .pv-node-latency bdi { white-space: nowrap; }
+@container (max-width: 460px) {
+  #dashboard-view .ov-node-header { grid-template-columns: minmax(0,1fr) minmax(0,48%); gap: 5px 8px; }
+  #dashboard-view .ov-node-header .ov-node-name { grid-row: 1 / 3; gap: 10px; }
+  #dashboard-view .ov-node-header > .ov-status-pill { grid-column: 2; }
+  #dashboard-view .ov-node-header .pv-node-latency { grid-row: 2; padding-top: 0; }
+}
+@container (max-width: 290px) {
+  #dashboard-view .ov-node-name .pv-stack { display: none; }
+  #dashboard-view .ov-node-header .pv-node-latency { grid-column: 1 / -1; }
+  #dashboard-view .ov-node-header .ov-node-name { grid-row: 1; }
+}
 #dashboard-view .ov-node-name { min-width: 0; overflow-wrap: anywhere; gap: 15px; }
 #dashboard-view .pv-node-latency { color: var(--text-secondary); font-size: 12px; margin-inline-start: auto; }
 #dashboard-view .pv-node-latency bdi { color: var(--text-primary); font-weight: 720; }
@@ -1064,7 +1107,9 @@ html[dir=rtl] .pv-up-since strong { margin-inline: 0 auto; }
 #dashboard-view .ov-node-facts > div { text-align: center; padding-inline: 5px; }
 #dashboard-view .ov-node-facts > div + div { border-inline-start: 1px solid var(--border-color); }
 #dashboard-view .ov-node-facts strong { font-size: 14px; }
-#dashboard-view .ov-node-facts span { color: var(--text-secondary); }
+#dashboard-view .ov-node-facts span { color: var(--text-secondary); overflow-wrap: anywhere; }
+#dashboard-view .ov-node-facts { align-items: stretch; }
+#dashboard-view .ov-node-facts > div { display: flex; flex-direction: column; justify-content: space-between; }
 #dashboard-view .ov-node-facts span, #dashboard-view .ov-node-speed-grid span { font-size: 12px; }
 .ov-node-progress { grid-template-columns: 1fr 1fr; margin-top: 17px; }
 .ov-progress-title { font-size: 12px; color: var(--text-secondary); }
@@ -1076,7 +1121,7 @@ html[dir=rtl] .pv-up-since strong { margin-inline: 0 auto; }
 #dashboard-view .ov-footnote { text-align: center; margin: 20px 0 4px; }
 @media (max-width: 1170px) and (min-width: 993px), (max-width: 830px) {
   #dashboard-view .pv-monitor { grid-template-columns: 1fr; }
-  #dashboard-view .pv-resources { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+  #dashboard-view .pv-resources { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 24px; }
   .pv-resource-head, .pv-up-since { grid-column: 1/-1; }
   .pv-resource { flex-wrap: wrap; gap: 8px; }
   .pv-resource strong { font-size: 16px; }
@@ -1145,4 +1190,49 @@ html[dir=rtl] .pv-up-since strong { margin-inline: 0 auto; }
   .pv-gauge circle { stroke: GrayText; }
   #dashboard-view .pv-time-range button[aria-pressed=true] { border-color: Highlight; }
   .pv-stack { display: none; }
+}
+
+/* PVN-1060 · Distinguish the identity check from the traffic sample. */
+#main-content .pv-presence, .pv-presence > div, .pv-presence :is(a,button) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+#main-content .pv-presence {
+  justify-content: space-between;
+  margin: -4px 0 14px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 560;
+}
+.pv-presence > div { min-width: 0; }
+.pv-presence > div svg { color: var(--success-color); }
+.pv-presence[data-warning=true] > div :is(svg,b) { color: var(--accent-color); }
+.pv-presence bdi, .pv-presence time { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+#main-content .pv-presence :is(a,button) {
+  gap: 7px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 12px;
+  margin-inline-start: auto;
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--pv-soft);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  text-decoration: none;
+}
+#main-content .pv-presence :is(a,button):hover, #main-content .pv-presence button[aria-pressed=true] {
+  color: var(--accent-color);
+  border-color: currentColor;
+}
+#dashboard-view .ov-node-progress[data-swap=true] { grid-template-columns: repeat(3,minmax(0,1fr)); }
+#dashboard-view [data-swap=true] .ov-progress-line:last-child:not([data-high=true]) .ov-progress-fill { background: var(--success-color); }
+#dashboard-view [data-swap=true] .ov-progress-title { flex-wrap: wrap; gap: 2px 6px; }
+@media (max-width:760px) {
+  #main-content .pv-presence { gap: 6px 10px; font-size: 12px; }
+  .pv-presence > div { gap: 5px 10px; }
+  #main-content .pv-presence :is(a,button) { margin-inline-start: 0; }
 }

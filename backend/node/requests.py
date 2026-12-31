@@ -298,7 +298,7 @@ class NodeRequests:
         }
 
     def router_openvpn_status(self) -> dict:
-        return self._router_openvpn_request("GET", "status")
+        return self._router_openvpn_request("GET", "status", timeout=(1.0, 2.5))
 
     def router_openvpn_preflight(
         self, port: int, protocol: str, subnet: str
