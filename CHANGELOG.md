@@ -1,3 +1,10 @@
+## v1.0.71 candidate — PVN-1059
+
+- Show real network history alongside panel CPU, RAM and disk. Inspect a point, select 30, 60 or 90 seconds, or pause and resume updates. Leave breaks for missed samples.
+- Measure node status response time without sending another request. Retain the identity assigned by the controller.
+- Replace the chart dependency with accessible SVG, refresh both panel themes and use compact cards on phones. The database, VPN services and published installer stay unchanged.
+- [English notes](docs/RELEASE-NOTES-v1.0.71.md) · [تغییرات فارسی](docs/RELEASE-NOTES-v1.0.71.fa.md) · [Measurements](docs/PERFORMANCE-v1.0.71.md)
+
 ## v1.0.70 candidate — PVN-1058
 
 - Apply the PVNetwork gold shield palette to sign-in, navigation, dashboards, tables and dialogs. Bundle the fonts locally and load the interactive crest only on eligible sign-in screens.

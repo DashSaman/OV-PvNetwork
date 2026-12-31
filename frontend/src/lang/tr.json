@@ -1,4 +1,13 @@
 {
+  "chartApi": "API yanıtı",
+  "chartPause": "Güncellemeleri duraklat",
+  "chartResume": "Güncellemeleri sürdür",
+  "chartPaused": "Duraklatıldı",
+  "chartWindow": "Grafik aralığı",
+  "chartInspect": "Trafik örneklerini incele",
+  "chartDisk": "Disk",
+  "chartReporting": "Ölçüm gönderen · {{count}}",
+  "chartUnique": "Benzersiz hesaplar",
   "otpOrRecovery": "Doğrulama veya kurtarma kodu (etkinse)",
   "loginLimited": "Çok fazla deneme. Bir dakika sonra tekrar deneyin.",
   "loginUnavailable": "Oturum açılamıyor. Bağlantınızı kontrol edip yeniden deneyin.",

@@ -1,4 +1,13 @@
 {
+  "chartApi": "Phản hồi API",
+  "chartPause": "Tạm dừng cập nhật",
+  "chartResume": "Tiếp tục cập nhật",
+  "chartPaused": "Tạm dừng",
+  "chartWindow": "Khoảng biểu đồ",
+  "chartInspect": "Kiểm tra mẫu lưu lượng",
+  "chartDisk": "Ổ đĩa",
+  "chartReporting": "Đang báo cáo · {{count}}",
+  "chartUnique": "Tài khoản duy nhất",
   "otpOrRecovery": "Mã xác thực hoặc mã khôi phục (nếu đã bật)",
   "loginLimited": "Quá nhiều lần thử. Hãy thử lại sau một phút.",
   "loginUnavailable": "Không thể đăng nhập. Kiểm tra kết nối và thử lại.",

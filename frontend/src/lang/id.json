@@ -1,4 +1,13 @@
 {
+  "chartApi": "Respons API",
+  "chartPause": "Jeda pembaruan",
+  "chartResume": "Lanjutkan pembaruan",
+  "chartPaused": "Dijeda",
+  "chartWindow": "Rentang grafik",
+  "chartInspect": "Tinjau sampel lalu lintas",
+  "chartDisk": "Disk",
+  "chartReporting": "Melaporkan · {{count}}",
+  "chartUnique": "Akun unik",
   "otpOrRecovery": "Kode autentikasi atau pemulihan (jika aktif)",
   "loginLimited": "Terlalu banyak percobaan. Coba lagi dalam satu menit.",
   "loginUnavailable": "Tidak dapat masuk. Periksa koneksi lalu coba lagi.",

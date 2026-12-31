@@ -1,5 +1,22 @@
 # PVNetwork illustrated operator manual
 
+<a id="candidate-71"></a>
+## Working with the v1.0.71 dashboard
+
+[فارسی](UI-GUIDE.fa.md#candidate-71) · [What's new](RELEASE-NOTES-v1.0.71.md) · [How we measured performance](PERFORMANCE-v1.0.71.md)
+
+These screenshots show synthetic accounts and rates. A new dashboard builds its own history from the moment it opens.
+
+1. **Start with the four cards.** One person connected to two nodes can count as one online account and two sessions. A node may be reachable while its speed estimate is still warming up.
+2. **Read both directions.** Choose 30, 60 or 90 seconds. The line at the right edge is the latest reading. Pause to inspect a point with touch, pointer or the arrow keys. Use Home or End to jump across the available data. Resume to fetch a fresh reading. A gap means a measurement was unavailable.
+3. **Check the host.** The gauges show CPU, memory and disk usage on the control server. They update every 15 seconds while visible. A gauge changes colour at 90%. Disk and memory include the used and total amounts.
+4. **Identify a slow node.** Compare each node's API response time with its recent traffic, CPU and RAM. This measures a control request from the panel. For a user's connection problem, check latency from the user's network as well.
+5. **Check the timestamp before acting.** Last sample means an update failed. Paused keeps the previous view. Returning to a visible tab resumes updates unless you paused them manually.
+
+![English light theme with time range and host gauges](evidence/pvn-1059-home-en.png)
+
+[Phone](evidence/pvn-1059-mobile-en.png) · [Sign-in](evidence/pvn-1059-login-en.png) · [User management](evidence/pvn-1059-users-en.png)
+
 <a id="candidate-70"></a>
 ## The v1.0.70 interface
 

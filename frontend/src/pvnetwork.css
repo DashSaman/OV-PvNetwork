@@ -2,35 +2,39 @@
    The shield is decorative. All tasks remain usable with motion disabled. */
 html[data-ov-theme] {
   --font-family: 'Manrope Variable', 'Vazirmatn Variable', system-ui, sans-serif;
-  --body-bg: #101113;
-  --background-primary: #151619;
-  --background-secondary: #1b1c20;
-  --background-card-hover: #27282c;
-  --card-base-bg: #1c1d21;
-  --text-primary: #f7f5ef;
-  --text-secondary: #babcc4;
-  --border-color: #36373c;
-  --border-color-hover: #57585f;
-  --control-border: #84858d;
-  --accent-color: #f5c364;
-  --accent-color-hover: #ffda8b;
-  --accent-color-transparent: #f8bc4e18;
-  --sidebar-active-bg: #352c1d;
-  --pv-on-gold: #241707;
-  --pv-gold: #f6c15d;
-  --pv-gold-edge: #ffda88;
-  --pv-soft: #252529;
-  --pv-halo: #e8ad4512;
-  --pv-rail: #151619;
+  --body-bg: #080f1f;
+  --background-primary: #0c162b;
+  --background-secondary: #111f38;
+  --background-card-hover: #1b3050;
+  --card-base-bg: #111e35;
+  --text-primary: #f1f6ff;
+  --text-secondary: #b3c4df;
+  --border-color: #273b5a;
+  --border-color-hover: #425a7e;
+  --control-border: #859bbf;
+  --accent-color: #ffb46e;
+  --accent-color-hover: #ffc586;
+  --accent-color-transparent: #ff93471c;
+  --sidebar-active-bg: #332336;
+  --pv-on-gold: #251303;
+  --pv-gold: #ff9e43;
+  --pv-gold-edge: #ffc66a;
+  --pv-soft: #1c3050;
+  --pv-halo: #4f77ff21;
+  --pv-rail: #0c172d;
   --pv-focus: #ffe198;
-  --pv-shade: #0908074d;
-  --success-color: #6de0b0;
-  --danger-color: #ff918a;
+  --pv-shade: #01061245;
+  --success-color: #52eabb;
+  --danger-color: #ff91a7;
   --health-error-text: var(--danger-color);
   --info-color: #9dcaff;
-  --chart-down-stroke: #f5c364;
-  --chart-up-stroke: #6cdbcc;
-  --shadow: 0 3px 8px #0000000c, 0 12px 28px #00000013;
+  --chart-down-stroke: #31ddf9;
+  --chart-up-stroke: #c19bff;
+  --shadow: inset 0 1px #ffffff09, 0 3px 6px #00000016, 0 14px 29px #0106193d;
+  --pv-sheen: #b6d6ff0b;
+  --pv-blue-glow: #0876ff25;
+  --pv-violet-glow: #763cff2a;
+  --wash: 22%;
   --surface-glass: var(--card-base-bg);
   --radius-control: 10px;
   --radius-surface: 17px;
@@ -38,30 +42,34 @@ html[data-ov-theme] {
   --pv-fast: 155ms cubic-bezier(.2,.7,.25,1);
 }
 html[data-ov-theme="light"] {
-  --body-bg: #f5f4f0;
-  --background-primary: #f7f6f2;
-  --background-secondary: #f1f0eb;
-  --background-card-hover: #f8f2e4;
+  --body-bg: #edf3fc;
+  --background-primary: #f5f8fe;
+  --background-secondary: #f6f9ff;
+  --background-card-hover: #e7f2ff;
   --card-base-bg: #fff;
-  --text-primary: #211f1a;
-  --text-secondary: #5c5a54;
-  --border-color: #e0ded6;
-  --border-color-hover: #b6b1a6;
-  --control-border: #6b685f;
-  --accent-color: #85500a;
-  --accent-color-hover: #623700;
-  --accent-color-transparent: #ac680912;
-  --sidebar-active-bg: #f9edd1;
-  --pv-soft: #f4f2eb;
-  --pv-rail: #fffefa;
-  --pv-focus: #6f4004;
-  --pv-shade: #49341618;
+  --text-primary: #122345;
+  --text-secondary: #485e7d;
+  --border-color: #d6e1f1;
+  --border-color-hover: #aebfd8;
+  --control-border: #455978;
+  --accent-color: #984103;
+  --accent-color-hover: #833303;
+  --accent-color-transparent: #c36b1514;
+  --sidebar-active-bg: #ffeddb;
+  --pv-soft: #e9f1fb;
+  --pv-rail: #ffffff;
+  --pv-focus: #943900;
+  --pv-shade: #28487513;
   --success-color: #136142;
   --danger-color: #a7262b;
   --info-color: #1c5681;
-  --chart-down-stroke: #925300;
-  --chart-up-stroke: #006a67;
-  --shadow: 0 2px 6px #37260f05, 0 10px 24px #37260f08;
+  --chart-down-stroke: #00647a;
+  --chart-up-stroke: #6732aa;
+  --shadow: 0 2px 6px #132f6208, 0 12px 25px #13366b0d;
+  --pv-sheen: #ffffff60;
+  --pv-blue-glow: #008cff0c;
+  --pv-violet-glow: #905eff13;
+  --wash: 11%;
 }
 html[data-ov-theme] body, html[data-ov-theme] #root, #dashboard-view.ovdash {
   --ov-text: var(--text-primary);
@@ -97,10 +105,10 @@ html[data-ov-theme] :is(.btn,.action-btn,.nav-link,.icon-wrapper,.mobile-nav-lin
 }
 html[data-ov-theme] .btn:not(.btn-secondary):not(.danger):not(:disabled):not(.btn-danger),
 #login-container .login-box button.btn:not(:disabled) {
-  background: linear-gradient(110deg, var(--pv-gold-edge), var(--pv-gold) 70%, #efb346) !important;
+  background: linear-gradient(110deg, var(--pv-gold-edge), var(--pv-gold) 55%, #ff8646) !important;
   color: var(--pv-on-gold) !important;
   border: 1px solid transparent !important;
-  box-shadow: inset 0 1px #fff3, 0 2px 5px #5d370915;
+  box-shadow: inset 0 1px #fff3, 0 4px 12px #fa802020;
   font-weight: 780;
 }
 html[data-ov-theme] .btn:not(.btn-secondary):not(.danger):not(:disabled):hover {
@@ -259,7 +267,7 @@ html[data-ov-theme] .pn-admin-brand .pn-admin-brand-sub {
   overflow: hidden;
   border-start-end-radius: 25px;
   border-end-end-radius: 25px;
-  background: radial-gradient(ellipse at center,#563816 0%,#2b1f13 35%,#191713 67%,#100f0e 100%);
+  background: radial-gradient(ellipse at center,#523a23 0%,#24243c 45%,#111d36 72%,#0b1429 100%);
 }
 .pv-shield :is(canvas,img) {
   position: absolute;
@@ -329,7 +337,7 @@ html[data-ov-theme] #main-container {
   border-inline-end: 1px solid var(--border-color) !important;
   border-radius: 0;
   box-shadow: none;
-  background: var(--pv-rail) !important;
+  background: radial-gradient(ellipse at 10% 0%, var(--pv-blue-glow), transparent 54%),var(--pv-rail) !important;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -363,7 +371,8 @@ html[data-ov-theme] #main-container {
 }
 #main-container .sidebar .nav-link svg { width: 20px; height: 20px; }
 #main-container .sidebar .nav-link.active {
-  background: var(--sidebar-active-bg) !important;
+  background: linear-gradient(110deg,color-mix(in srgb,var(--accent-color) 7%,var(--sidebar-active-bg)),var(--sidebar-active-bg)) !important;
+  box-shadow: inset 3px 0 var(--pv-gold), inset 0 1px #fff1, 0 5px 14px var(--pv-shade);
   color: var(--accent-color) !important;
   font-weight: 740;
   border-color: color-mix(in srgb,var(--accent-color) 25%,transparent);
@@ -506,25 +515,59 @@ html[data-ov-theme] #main-container {
   border-color: var(--border-color-hover) !important;
 }
 #main-content :is(.user-stat-info,.ov-metric-content) { min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
+/* A coloured light source and a narrow rim give stat tiles depth without a canvas. */
+#main-content :is(.user-stat-card,.ov-metric-box) {
+  --tile: #368bff;
+  --tile-light: #9dcaff;
+  --tile-text: #175caa;
+}
+#main-content :is(.user-stat-card,.ov-metric-box):nth-child(2) {
+  --tile: #00ad95;
+  --tile-light: #6cf3d2;
+  --tile-text: #006755;
+}
+#main-content :is(.user-stat-card,.ov-metric-box):nth-child(3) {
+  --tile: #9264fa;
+  --tile-light: #d3b3ff;
+  --tile-text: #6734a8;
+}
+#main-content :is(.user-stat-card,.ov-metric-box):nth-child(4) {
+  --tile: #f98433;
+  --tile-light: #ffbf78;
+  --tile-text: #923d04;
+}
+#main-content .user-stat-card.card-green, #users-view .stats-grid .user-stat-card:nth-last-child(2) {
+  --tile: #19b681;
+  --tile-light: #80f5be;
+  --tile-text: #016442;
+}
+#main-content .user-stat-card.card-red, #users-view .stats-grid .user-stat-card:last-child {
+  --tile: #f55578;
+  --tile-light: #ff9aab;
+  --tile-text: #9a1d3b;
+}
+#main-content :is(.user-stat-card,.ov-metric-box) {
+  background-image: radial-gradient(ellipse at var(--light-x,0%) -10%, color-mix(in srgb,var(--tile) var(--wash),transparent),transparent 82%),
+    linear-gradient(160deg, var(--pv-sheen), transparent 70%) !important;
+  border-color: color-mix(in srgb,var(--tile) 22%,var(--border-color)) !important;
+  box-shadow: inset 0 1px var(--pv-sheen), 0 6px 12px var(--pv-shade), 0 12px 25px #00000005 !important;
+}
+html[dir=rtl] #main-content { --light-x: 100%; }
 #main-content :is(.user-stat-icon,.ov-metric-icon) {
   display: grid;
   place-items: center;
-  border-radius: 12px;
-  width: 42px;
-  height: 42px;
-  flex: 0 0 42px;
-  background: var(--pv-soft) !important;
-  color: var(--accent-color) !important;
-  font-size: 20px;
+  border-radius: 14px;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  color: var(--tile-light) !important;
+  background: linear-gradient(145deg,color-mix(in srgb,var(--tile) 32%,var(--card-base-bg)),color-mix(in srgb,var(--tile) 11%,var(--background-primary))) !important;
+  border: 1px solid color-mix(in srgb,var(--tile) 51%,transparent);
+  box-shadow: inset 0 1px 2px #ffffff38, inset 0 -3px 4px #0001, 0 4px 10px var(--pv-shade), 0 0 22px color-mix(in srgb,var(--tile) 13%,transparent);
+  font-size: 22px;
 }
+html[data-ov-theme=light] #main-content :is(.user-stat-icon,.ov-metric-icon) { color: var(--tile-text) !important; }
 #main-content .user-stat-icon svg { width: 22px; height: 22px; }
-#main-content .card-green .user-stat-icon,
-#users-view .stats-grid .user-stat-card:nth-last-child(2) .user-stat-icon,
-#dashboard-view .ov-summary-grid .ov-metric-box:first-child .ov-metric-icon { color: var(--success-color) !important; }
-#main-content .card-red .user-stat-icon,
-#users-view .stats-grid .user-stat-card:last-child .user-stat-icon { color: var(--danger-color) !important; }
-#users-view .stats-grid .user-stat-card:nth-last-child(3) .user-stat-icon,
-#dashboard-view .ov-summary-grid .ov-metric-box:nth-child(2) .ov-metric-icon { color: var(--chart-up-stroke) !important; }
 #main-content :is(.user-stat-label,.ov-metric-content span,.user-stat-card > b) {
   color: var(--text-secondary) !important;
   font-size: 13px !important;
@@ -677,134 +720,155 @@ html[data-ov-theme] .modal :is(.modal-header,.modal-footer) { background: var(--
 @media (max-width:992px) {
   #main-content .pv-user-sort { flex: 0 1 auto; width: 100%; }
 }
-/* One chart, with the live readout and both series visible at the same time. */
+/* PVN-1059. Monitoring uses the existing polling channels and a time-scaled SVG. */
 #dashboard-view.ovdash {
-  --ov-page-bg: transparent;
-  --ov-bg: var(--card-base-bg);
-  --ov-surface-soft: var(--background-primary);
-  --ov-chip-bg: var(--pv-soft);
-  --ov-chart-bg: var(--background-primary);
-  --ov-border-soft: var(--border-color);
-  --ov-grid: var(--border-color);
-  --ov-subtle: var(--text-secondary);
-  --ov-hero-bg: var(--card-base-bg);
-  --ov-hero-border: var(--border-color);
-  --ov-hero-label: var(--text-secondary);
-  --ov-hero-value: var(--text-primary);
-  --ov-hero-shadow: none;
-  --ov-hero-orb: none;
-  --ov-toggle-bg: var(--card-base-bg);
+  min-width: 0;
   background: none;
   border-radius: 0;
   overflow: visible;
+  font-variant-numeric: tabular-nums;
 }
-#dashboard-view .ov-dashboard-header-tools { gap: 9px; }
-#dashboard-view .ov-theme-toggle {
-  border-radius: 10px;
-  min-height: 44px;
-  font: 650 13px var(--font-family);
-  transition: background-color var(--pv-fast);
+#dashboard-view .ov-dashboard-header, .ov-dashboard-header-tools, .ov-theme-toggle,
+#dashboard-view :is(.ov-live-badge,.pv-resource-head,.pv-up-since,.pv-traffic-head,.pv-traffic-tools,
+  .ov-node-header,.ov-node-name,.ov-status-pill,.ov-progress-title,h3,.pv-time-range,.ov-hero-rates) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
+#dashboard-view :is(.ov-dashboard-header,.pv-traffic-head,.pv-resource-head,.ov-node-header,.ov-progress-title) {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#dashboard-view .ov-dashboard-header-tools { flex-wrap: wrap; gap: 12px; }
+#dashboard-view :is(.ov-theme-toggle,.pv-pause,.pv-time-range button) {
+  padding: 0 12px;
+  min-height: 40px;
+  border: 1px solid var(--border-color);
+  border-radius: 11px;
+  background: var(--pv-soft);
+  color: var(--text-primary);
+  font: 680 13px var(--font-family);
+  cursor: pointer;
+}
+#dashboard-view .ov-theme-toggle { min-height: 44px; }
+#dashboard-view .ov-theme-toggle svg { color: var(--accent-color); font-size: 17px; }
 #dashboard-view .ov-version-badge {
   direction: ltr;
-  border: 0;
-  background: transparent;
   color: var(--text-secondary);
-  opacity: 1;
-  padding-inline: 5px;
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 #dashboard-view .ov-live-badge {
-  background: transparent;
-  border: 0;
   color: var(--success-color);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  padding: 5px 13px;
+  border: 1px solid color-mix(in srgb,currentColor 18%,transparent);
+  border-radius: 50px;
   font-size: 13px;
-  font-weight: 670;
-  gap: 8px;
-  padding: 6px;
+  font-weight: 720;
+  line-height: 1.55;
 }
-#dashboard-view .ov-live-badge i { background: currentColor; box-shadow: 0 0 0 4px color-mix(in srgb,currentColor 14%,transparent); animation: none; }
-#dashboard-view .ov-live-badge[data-live="false"] { color: var(--text-secondary); }
-#dashboard-view .ov-hero {
+#dashboard-view .ov-live-badge i, #dashboard-view .ov-status-pill span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 4px color-mix(in srgb,currentColor 12%,transparent),0 0 9px color-mix(in srgb,currentColor 50%,transparent);
+}
+#dashboard-view .ov-live-badge[data-live="false"] { color: var(--accent-color); }
+#dashboard-view h3 {
+  color: var(--text-primary);
+  font-size: 17px;
+  line-height: 1.55;
+  font-weight: 760;
+  letter-spacing: -.025em;
+  margin: 0;
+}
+#dashboard-view h3 svg { color: var(--accent-color); font-size: 20px; flex-shrink: 0; }
+#dashboard-view .pv-monitor {
   display: grid;
-  grid-template-columns: minmax(270px,.87fr) minmax(0,1.56fr);
-  grid-template-areas: "label chart" "rate chart" "split chart";
-  grid-template-rows: auto auto auto;
-  align-content: center;
-  gap: 8px 26px;
-  padding: clamp(18px,2vw,30px) !important;
+  grid-template-columns: minmax(0, 2.23fr) minmax(270px, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+#dashboard-view :is(.ov-hero,.pv-resources) {
   border-radius: 20px;
-  background: var(--card-base-bg) !important;
-  border: 1px solid var(--border-color) !important;
-  box-shadow: var(--shadow) !important;
+  background: var(--card-base-bg);
+  background-image: linear-gradient(150deg, var(--pv-sheen), transparent 58%);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow);
+  padding: clamp(17px,1.5vw,25px);
   min-width: 0;
-  transform: none !important;
-  margin-bottom: 16px;
+}
+#dashboard-view .ov-hero {
+  background-image: radial-gradient(ellipse at 87% -24%,var(--pv-violet-glow),transparent 58%),
+    radial-gradient(ellipse at 0% 6%,var(--pv-blue-glow),transparent 55%);
+  display: flex;
+  flex-direction: column;
   text-align: start;
 }
-#dashboard-view :is(.ov-hero,.ov-metric-box,.ov-node-card,.ov-hero-rate),
-#dashboard-view :is(.ov-hero,.ov-node-card,.ov-metric-box) > * {
-  transform: none !important;
-  perspective: none !important;
-  transform-style: flat !important;
-  text-shadow: none !important;
-  animation: none !important;
-  will-change: auto !important;
+#dashboard-view .pv-traffic-tools { gap: 8px; }
+#dashboard-view .pv-time-range {
+  border: 1px solid var(--border-color);
+  background: var(--background-primary);
+  border-radius: 12px;
+  padding: 3px;
+  gap: 2px;
+  box-shadow: inset 0 1px 5px #0001;
 }
-#dashboard-view .ov-hero-label {
-  grid-area: label;
-  align-self: end;
-  justify-content: start;
-  color: var(--text-secondary);
-  font-size: 15px;
-  text-transform: none;
-  font-weight: 610;
-  letter-spacing: 0;
-}
-#dashboard-view .ov-hero-label svg { color: var(--accent-color); font-size: 21px; }
-#dashboard-view .ov-hero-value {
-  grid-area: rate;
-  margin: 0;
-  min-width: 0;
-  font-size: clamp(29px,3.2vw,51px) !important;
-  font-weight: 800;
-  line-height: 1.37;
-  letter-spacing: -.035em;
-  color: var(--text-primary);
+#dashboard-view .pv-time-range button {
+  min-height: 34px;
+  min-width: 46px;
+  padding: 0 7px;
+  border-color: transparent;
   background: none;
-  text-align: left;
-  overflow-wrap: anywhere;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
+}
+#dashboard-view .pv-time-range button[aria-pressed=true] {
+  background: var(--pv-soft);
+  border-color: var(--border-color-hover);
+  color: var(--text-primary);
+  box-shadow: inset 0 1px var(--pv-sheen), 0 2px 6px var(--pv-shade);
+}
+#dashboard-view .pv-pause {
+  display: grid;
+  place-items: center;
+  min-width: 42px;
+  min-height: 42px;
+  padding: 0;
+  font-size: 17px;
+}
+#dashboard-view .pv-traffic-tools button:hover { color: var(--accent-color); border-color: var(--control-border); }
+#dashboard-view .ov-hero-rates {
+  margin-block: 14px 18px;
+  gap: clamp(16px,2.1vw,36px);
+  flex-wrap: wrap;
+}
+#dashboard-view .ov-hero-value {
+  flex: 1 1 auto;
+  font-size: clamp(25px,2.5vw,40px);
+  font-weight: 820;
+  letter-spacing: -.04em;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 html[dir=rtl] #dashboard-view .ov-hero-value { text-align: right; }
-#dashboard-view .ov-hero-rates {
-  grid-area: split;
-  display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  justify-self: stretch;
-  align-self: start;
-  gap: 13px;
-  max-width: none;
-  margin: 6px 0 0;
+#dashboard-view .ov-hero-rate { display: grid; gap: 2px; min-width: 0; }
+#dashboard-view .ov-hero-rate span {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 610;
+  line-height: 1.5;
 }
-#dashboard-view .ov-hero-rate {
-  border: 0 !important;
-  border-top: 1px solid var(--border-color) !important;
-  padding: 12px 0 0;
-  border-radius: 0;
-  background: transparent !important;
-  text-align: start;
-  box-shadow: none !important;
-  min-width: 0;
-}
-#dashboard-view .ov-hero-rate span { font-size: 13px; font-weight: 590; line-height: 1.55; }
-#dashboard-view .ov-hero-rate strong { font-size: clamp(15px,1.3vw,20px); font-weight: 760; }
-#dashboard-view :is(.ov-hero-rate,.ov-node-facts,.ov-node-speed-grid) strong {
-  direction: ltr;
-  unicode-bidi: isolate;
-  font-variant-numeric: tabular-nums;
-  display: inline-block;
-  max-width: 100%;
-  overflow-wrap: anywhere;
+#dashboard-view .ov-hero-rate strong {
+  font-size: clamp(15px,1.2vw,19px);
+  font-weight: 780;
+  letter-spacing: -.02em;
 }
 #dashboard-view :is(.ov-hero-rate.download strong,.ov-node-speed-grid .download) { color: var(--chart-down-stroke); }
 #dashboard-view :is(.ov-hero-rate.upload strong,.ov-node-speed-grid .upload) { color: var(--chart-up-stroke); }
@@ -818,65 +882,241 @@ html[dir=rtl] #dashboard-view .ov-hero-value { text-align: right; }
 }
 #dashboard-view .ov-hero-rate.upload span::before { border-top: 3px dashed var(--chart-up-stroke); }
 #dashboard-view .ov-chart-wrap {
-  grid-area: chart;
-  min-width: 0;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  padding: 0;
-  background: transparent !important;
-  box-shadow: none;
-  align-self: center;
+  --axis: 72px;
+  position: relative;
+  min-height: 200px;
+  margin-top: auto;
+  flex-grow: 1;
   direction: ltr;
+  font-size: 11px;
+  color: var(--text-secondary);
 }
-#dashboard-view .ov-chart-wrap .recharts-text { fill: var(--text-secondary); font: 560 11px var(--font-family); }
-#dashboard-view .ov-section-title { color: var(--text-primary); font-size: 18px; font-weight: 750; margin-block: 24px 14px; }
-#dashboard-view .ov-section-title svg { color: var(--accent-color); }
-#dashboard-view .ov-node-name { min-width: 0; overflow-wrap: anywhere; }
+.pv-plot, .pv-lines, .pv-scrubber { position: absolute; inset: 0; }
+.pv-plot { inset: 10px 9px 30px var(--axis); }
+.pv-lines { width: 100%; height: 100%; overflow: visible; }
+.pv-ruler {
+  position: absolute;
+  width: 100%;
+  border-top: 1px dashed color-mix(in srgb, var(--text-secondary) 22%, transparent);
+}
+.pv-ruler span, .pv-tick {
+  position: absolute;
+  font-weight: 600;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+.pv-ruler span { right: calc(100% + 10px); transform: translateY(-55%); }
+#dashboard-view .pv-up-since strong, .ov-hero-value { unicode-bidi: isolate; }
+.pv-tick {
+  top: calc(100% + 13px);
+  transform: translateX(-50%);
+}
+.pv-tick:nth-of-type(5) { transform: translateX(-88%); }
+.pv-tick::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  height: 5px;
+  border-left: 1px solid var(--border-color-hover);
+}
+.pv-scrubber { touch-action: pan-y; cursor: crosshair; border-radius: 4px; }
+.pv-cursor { position: absolute; inset-block: 0; width: 0; }
+.pv-cursor[data-inspect=true] { border-left: 1px solid var(--text-secondary); }
+.pv-cursor i {
+  position: absolute;
+  transform: translate(-50%,-50%);
+  color: var(--chart-down-stroke);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--card-base-bg);
+  background: currentColor;
+  box-shadow: 0 0 0 4px color-mix(in srgb,currentColor 16%,transparent);
+}
+.pv-cursor i + i { color: var(--chart-up-stroke); }
+.pv-no-data { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; }
+.pv-chart-tip {
+  pointer-events: none;
+  position: absolute;
+  top: 4px;
+  background: var(--background-primary);
+  color: var(--text-primary);
+  border-radius: 10px;
+  box-shadow: 0 5px 18px var(--pv-shade);
+  border: 1px solid var(--border-color-hover);
+  padding: 8px 10px;
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.pv-chart-tip span { color: var(--chart-down-stroke); }
+.pv-chart-tip span + span { color: var(--chart-up-stroke); }
+#dashboard-view .pv-resources { display: flex; flex-direction: column; gap: 4px; }
+#dashboard-view .pv-resource-head { margin: 6px 0 8px; }
+#dashboard-view .pv-resource-head small { color: var(--text-secondary); font-size: 12px; direction: ltr; }
+.pv-resource {
+  display: flex;
+  gap: 13px;
+  min-width: 0;
+  align-items: center;
+  flex: 1;
+  padding-block: 10px;
+  --gauge: var(--chart-down-stroke);
+}
+.pv-resource:nth-child(3) { --gauge: var(--chart-up-stroke); }
+.pv-resource:nth-child(4) { --gauge: var(--accent-color); }
+.pv-resource[data-high=true] { --gauge: var(--danger-color); }
+.pv-resource .pv-gauge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 49px;
+  height: 49px;
+  flex: 0 0 49px;
+  color: var(--gauge);
+  border-radius: 50%;
+  background: color-mix(in srgb,currentColor 6%,transparent);
+}
+.pv-gauge svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.pv-gauge circle { fill: none; stroke: color-mix(in srgb,currentColor 18%,transparent); stroke-width: 3.8; }
+.pv-gauge circle + circle { stroke: currentColor; stroke-linecap: round; }
+.pv-gauge svg + svg { font-size: 18px; }
+.pv-resource b { font-size: 14px; }
+.pv-resource small { display: block; color: var(--text-secondary); font-weight: 530; font-size: 12px; margin-top: 2px; }
+.pv-resource strong { font-size: 19px; font-weight: 780; }
+.pv-resource > div:nth-child(2) { margin-inline-end: auto; min-width: 0; overflow-wrap: anywhere; }
+html[dir=rtl] .pv-resource small { text-align: right; }
+html[dir=rtl] #dashboard-view .ov-hero-rate strong { text-align: right; }
+html[dir=rtl] #dashboard-view .ov-node-speed-grid > div:first-child strong { text-align: right; }
+html[dir=rtl] #dashboard-view .ov-node-speed-grid > div:last-child strong { text-align: left; }
+.pv-resource[data-high=true] strong { color: var(--danger-color); }
+#dashboard-view .pv-up-since {
+  margin-top: 7px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.pv-up-since strong { color: var(--text-primary); margin-inline-start: auto; }
+html[dir=rtl] .pv-up-since strong { margin-inline: 0 auto; }
+#dashboard-view .ov-section-title { margin-block: 23px 13px; font-size: 18px; }
+#dashboard-view .ov-node-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,395px),1fr));
+  gap: 16px;
+}
+#dashboard-view .ov-node-card { min-width: 0; padding: 18px 22px 21px; }
+#dashboard-view .ov-node-name { min-width: 0; overflow-wrap: anywhere; gap: 15px; }
+#dashboard-view .pv-node-latency { color: var(--text-secondary); font-size: 12px; margin-inline-start: auto; }
+#dashboard-view .pv-node-latency bdi { color: var(--text-primary); font-weight: 720; }
 #dashboard-view .ov-node-name strong { font-size: 16px; }
-#dashboard-view .ov-node-header { flex-wrap: wrap; margin-bottom: 14px; }
-#dashboard-view .ov-status-pill { font-size: 12px; }
+#dashboard-view .ov-node-name small { display: block; }
+.pv-stack { position: relative; width: 34px; height: 40px; flex-shrink: 0; color: #438dff; }
+.ov-node-card:nth-child(even) .pv-stack { color: #916fff; }
+.pv-stack i {
+  position: absolute;
+  left: 3px;
+  top: 16px;
+  width: 27px;
+  height: 27px;
+  background: linear-gradient(125deg,color-mix(in srgb,currentColor 50%,white),currentColor 65%,color-mix(in srgb,currentColor 73%,black));
+  border: 1px solid #fff6;
+  box-shadow: 3px 3px 0 color-mix(in srgb,currentColor 54%,black),6px 6px 8px #0003;
+  transform: scaleY(.58) rotate(45deg);
+  border-radius: 5px;
+}
+.pv-stack i:nth-child(2) { top: 7px; }
+.pv-stack i:nth-child(3) { top: -2px; }
+#dashboard-view .ov-status-pill {
+  font-size: 12px;
+  font-weight: 650;
+  padding: 5px 10px;
+  border-radius: 30px;
+  background: color-mix(in srgb,currentColor 9%,transparent);
+  color: var(--text-secondary);
+}
 #dashboard-view .ov-status-pill.online { color: var(--success-color); }
 #dashboard-view .ov-status-pill.offline { color: var(--danger-color); }
-#dashboard-view .ov-node-speed-grid {
+#dashboard-view .ov-status-pill span { width: 6px; height: 6px; }
+#dashboard-view .ov-node-speed-grid,.ov-node-facts,.ov-node-progress {
   display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(54px,.9fr) minmax(0,1fr);
-  border: 0;
-  gap: 10px;
-  padding: 0;
+  gap: 12px;
   align-items: center;
 }
-#dashboard-view .ov-node-speed-grid > div { background: transparent; padding: 5px 0; border: 0; min-width: 0; box-shadow: none; }
-#dashboard-view .ov-node-speed-grid strong { font-size: 15px; }
-#dashboard-view .ov-node-facts span, #dashboard-view .ov-node-speed-grid span { font-size: 12px; }
-#dashboard-view .ov-node-facts > div { min-width: 0; padding: 10px 6px; background: var(--pv-soft); border: 0; }
-#dashboard-view .ov-node-facts strong { font-size: 14px; }
-#dashboard-view .ov-progress-fill { background: var(--chart-down-stroke) !important; box-shadow: none !important; }
-#dashboard-view .ov-progress-line:nth-child(even) .ov-progress-fill { background: var(--chart-up-stroke) !important; }
-#dashboard-view .ov-progress-track { background: var(--border-color); }
-#dashboard-view .ov-node-grid { gap: 15px; }
-@media (max-width:1050px) {
-  #dashboard-view .ov-hero { grid-template-columns: minmax(250px,1fr) minmax(0,1.35fr); gap: 6px 14px; }
+#dashboard-view .ov-node-speed-grid {
+  grid-template-columns: minmax(0,1fr) minmax(58px,1.55fr) minmax(0,1fr);
+  margin: 17px 0;
 }
-@media (max-width:760px) {
-  #dashboard-view .ov-hero {
-    grid-template-columns: minmax(0,1fr);
-    grid-template-areas: "label" "rate" "split" "chart";
-    gap: 6px;
-    padding: 18px !important;
-  }
-  #dashboard-view .ov-chart-wrap { height: 146px !important; margin-top: 9px; }
-  #dashboard-view .ov-node-grid { grid-template-columns: 1fr; }
-  #dashboard-view .ov-hero-rate span { font-size: 12px; }
-  #dashboard-view .ov-hero-value { font-size: clamp(29px,7vw,39px) !important; }
+.ov-node-speed-grid > div:last-child { text-align: end; }
+.ov-node-speed-grid .pv-sparkline { display: flex; height: 49px; align-items: center; }
+.pv-sparkline svg { width: 100%; height: 42px; overflow: visible; direction: ltr; }
+#dashboard-view :is(.ov-node-facts,.ov-node-speed-grid) strong {
+  font-size: 15px;
+  display: block;
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+}
+#dashboard-view .ov-node-facts { grid-template-columns: repeat(3,minmax(0,1fr)); background: var(--background-primary); border-radius: 12px; padding: 11px 0; }
+#dashboard-view .ov-node-facts > div { text-align: center; padding-inline: 5px; }
+#dashboard-view .ov-node-facts > div + div { border-inline-start: 1px solid var(--border-color); }
+#dashboard-view .ov-node-facts strong { font-size: 14px; }
+#dashboard-view .ov-node-facts span { color: var(--text-secondary); }
+#dashboard-view .ov-node-facts span, #dashboard-view .ov-node-speed-grid span { font-size: 12px; }
+.ov-node-progress { grid-template-columns: 1fr 1fr; margin-top: 17px; }
+.ov-progress-title { font-size: 12px; color: var(--text-secondary); }
+.ov-progress-title strong { color: var(--text-primary); }
+.ov-progress-track { margin-top: 7px; border-radius: 5px; background: var(--border-color); }
+.ov-progress-fill { height: 5px; border-radius: inherit; background: var(--chart-down-stroke); }
+.ov-progress-line + .ov-progress-line .ov-progress-fill { background: var(--chart-up-stroke); }
+.ov-progress-line[data-high=true] .ov-progress-fill { background: var(--danger-color); }
+#dashboard-view .ov-footnote { text-align: center; margin: 20px 0 4px; }
+@media (max-width: 1170px) and (min-width: 993px), (max-width: 830px) {
+  #dashboard-view .pv-monitor { grid-template-columns: 1fr; }
+  #dashboard-view .pv-resources { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+  .pv-resource-head, .pv-up-since { grid-column: 1/-1; }
+  .pv-resource { flex-wrap: wrap; gap: 8px; }
+  .pv-resource strong { font-size: 16px; }
+}
+@media (max-width: 760px) {
   #dashboard-view .ov-dashboard-header { gap: 8px; align-items: center; margin-bottom: 14px !important; }
-  #dashboard-view .ov-dashboard-header-tools { gap: 6px; }
+  #dashboard-view .ov-dashboard-header-tools { gap: 7px; }
   #dashboard-view .ov-version-badge { font-size: 11px; }
   #dashboard-view .ov-theme-toggle { padding-inline: 10px; }
+  #dashboard-view .ov-theme-toggle span { display: none; }
+  #dashboard-view .ov-summary-grid .ov-metric-box { display: grid; gap: 7px; grid-template-columns: auto 1fr; align-items: center; padding: 10px !important; min-height: 76px; }
+  #dashboard-view .ov-summary-grid .ov-metric-box .ov-metric-content small { display: none; }
+  #dashboard-view .ov-summary-grid .ov-metric-box .ov-metric-icon { border-radius: 10px; }
+  #dashboard-view .ov-summary-grid .ov-metric-content strong { font-size: 17px !important; }
+  #dashboard-view .ov-summary-grid .ov-metric-content span { line-height: 1.4; display: block; }
+  #dashboard-view .ov-hero-rate { min-width: 0; }
+  #dashboard-view .ov-chart-wrap { margin-top: 4px; }
+  #dashboard-view .ov-hero-rates { gap: 10px; margin: 9px 0 15px; }
+  #dashboard-view .ov-chart-wrap { min-height: 177px; --axis: 62px; font-size: 10px; }
+  .pv-tick:nth-of-type(even) { display: none; }
+  #dashboard-view .ov-node-card { padding: 15px; }
 }
-@media (max-width:430px) {
-  #dashboard-view .ov-node-speed-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 10px; }
+@media (max-width: 590px) {
+  #dashboard-view .pv-traffic-head { gap: 8px; }
+  #dashboard-view .pv-resources { display: flex; }
+  .pv-resource { flex-wrap: nowrap; gap: 12px; }
+  #dashboard-view h3 { font-size: 16px; }
+  #dashboard-view .ov-hero-value { flex-basis: 100%; font-size: 28px; }
+  #dashboard-view .ov-hero-rates { justify-content: space-between; }
+  #dashboard-view .ov-hero-rate { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; max-width: 48%; }
+  #dashboard-view .ov-hero-rate span { font-size: 11px; }
+  #dashboard-view .ov-hero-rate span::before { width: 11px; margin-inline-end: 4px; }
+  #dashboard-view .pv-traffic-head h3 { font-size: 15px; }
+  #dashboard-view .pv-time-range button { min-width: 36px; padding: 0 3px; }
+  #dashboard-view .pv-traffic-tools { gap: 5px; }
+  #dashboard-view .pv-traffic-head { gap: 6px; }
+  #dashboard-view .pv-traffic-head h3 svg { display: none; }
+  #dashboard-view .ov-node-speed-grid { grid-template-columns: 1fr 1fr; gap: 7px; }
   #dashboard-view .ov-node-speed-grid .pv-sparkline { grid-column: 1/-1; grid-row: 2; }
+  .pv-chart-tip { padding: 6px; font-size: 11px; }
 }
 @media (prefers-reduced-motion:no-preference) and (hover:hover) {
   .pv-shield:not(:has(canvas[hidden])) .pv-orbits { animation: pv-orbit-in 950ms cubic-bezier(.15,.55,.3,1) both; }
@@ -901,5 +1141,8 @@ html[dir=rtl] #dashboard-view .ov-hero-value { text-align: right; }
   #main-container .language-picker:focus-within { outline-color: Highlight !important; }
   html[data-ov-theme] body :is(.btn,.action-btn,.ov-theme-toggle,select,input,textarea) { border: 1px solid ButtonText !important; }
   #main-container .sidebar .nav-link.active, #main-container .mobile-nav-link.active { outline: 1px solid Highlight; }
-  #dashboard-view .recharts-line-curve, #dashboard-view .recharts-area-curve { stroke: CanvasText; }
+  #dashboard-view svg path[stroke], .pv-gauge circle + circle { stroke: CanvasText; }
+  .pv-gauge circle { stroke: GrayText; }
+  #dashboard-view .pv-time-range button[aria-pressed=true] { border-color: Highlight; }
+  .pv-stack { display: none; }
 }

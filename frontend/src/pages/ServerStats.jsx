@@ -2,18 +2,17 @@ import { startVisiblePolling } from '../utils/visiblePolling.mjs';
 import { nodeRequestError } from '../utils/nodeRequestError.mjs';
 import { Suspense, lazy } from 'react';
 import { t } from "../i18n";
-// PVN-1016: recharts live chart in its own lazy chunk (bundle budget).
+import { appendSample, rate as formatRate, sampleTime } from '../utils/trafficSeries.mjs';
 const LiveAreaChart = lazy(() => import('../components/LiveAreaChart'));
 const NodeSparkline = lazy(() => import('../components/NodeSparkline'));
 import { useEffect, useMemo, useRef, useState } from 'react';
 import apiClient from '../services/api';
-import { FiActivity, FiClock, FiCpu, FiDownload, FiHardDrive, FiMoon, FiServer, FiSun, FiUpload, FiUsers } from 'react-icons/fi';
+import { FiActivity, FiClock, FiCpu, FiDownload, FiHardDrive, FiMoon, FiServer, FiSun, FiPause, FiPlay, FiUsers } from 'react-icons/fi';
 import { BsDeviceSsd } from 'react-icons/bs';
 import { useTranslation } from 'react-i18next';
 
 // PVNETWORK_DASHBOARD_REAL_OPENVPN_ONLINE_V1
 const SAMPLE_INTERVAL = 1000;
-const HISTORY_POINTS = 100;
 const formatBytes = (value, decimals = 2) => {
   const bytes = Number(value || 0);
   if (!Number.isFinite(bytes) || bytes <= 0) {
@@ -23,19 +22,6 @@ const formatBytes = (value, decimals = 2) => {
   const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
   const number = bytes / Math.pow(1024, index);
   return `${number.toFixed(index === 0 ? 0 : decimals)} ${units[index]}`;
-};
-const formatRate = bytesPerSecond => {
-  const value = Math.max(0, Number(bytesPerSecond || 0)) * 8;
-  if (value >= 1_000_000_000) {
-    return `${(value / 1_000_000_000).toFixed(2)} Gbps`;
-  }
-  if (value >= 1_000_000) {
-    return `${(value / 1_000_000).toFixed(1)} Mbps`;
-  }
-  if (value >= 1_000) {
-    return `${(value / 1_000).toFixed(1)} Kbps`;
-  }
-  return `${Math.round(value)} bps`;
 };
 const formatUptime = seconds => {
   const value = Math.max(0, Number(seconds || 0));
@@ -51,37 +37,6 @@ const formatUptime = seconds => {
   return `${minutes}m`;
 };
 const clampPercent = value => Math.max(0, Math.min(100, Number(value || 0)));
-const nodeVisual = (name = '') => {
-  const key = name.toLowerCase();
-  if (key.includes('finland')) {
-    return {
-      flag: '🇫🇮',
-      accent: '#38bdf8'
-    };
-  }
-  if (key.includes('usa')) {
-    return {
-      flag: '🇺🇸',
-      accent: '#818cf8'
-    };
-  }
-  if (key.includes('germany')) {
-    return {
-      flag: '🇩🇪',
-      accent: '#facc15'
-    };
-  }
-  if (key.includes('turkey')) {
-    return {
-      flag: '🇹🇷',
-      accent: '#fb7185'
-    };
-  }
-  return {
-    flag: '🌐',
-    accent: '#34d399'
-  };
-};
 const MetricBox = ({
   icon,
   label,
@@ -98,156 +53,115 @@ const MetricBox = ({
       {hint && <small>{hint}</small>}
     </div>
   </div>;
-const LiveChart = ({
-  history
-}) => {
-  const width = 1000;
-  const height = 190;
-  const padding = 8;
-  const points = history.length ? history : [{
-    down: 0,
-    up: 0
-  }];
-  const maxValue = Math.max(1, ...points.map(point => Math.max(point.down || 0, point.up || 0)));
-  const buildPoints = key => points.map((point, index) => {
-    const x = points.length <= 1 ? 0 : index / (points.length - 1) * width;
-    const ratio = Number(point[key] || 0) / maxValue;
-    const y = height - padding - ratio * (height - padding * 2);
-    return `${x},${y}`;
-  }).join(' ');
-  return <div className="ov-chart-wrap">
-      <svg className="ov-chart" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label={t("ui.3c303fbd4264")}>
-        <defs>
-          <linearGradient id="downloadGlow" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#22d3ee" />
-            <stop offset="100%" stopColor="#3b82f6" />
-          </linearGradient>
+// The panel collector already computes rolling rates from per-node counters.
+function readMetrics(rows, nodes) {
+  const next = {};
+  const allowed = new Set(nodes.map(n => Number(n.id)));
+  for (const info of rows) {
+    const id = Number(info.id);
+    if (!allowed.has(id)) continue;
+    if (!info.available) {
+      next[id] = { available: false, ready: false };
+      continue;
+    }
+    const ready = Boolean(info.rate_ready)
+      && [info.download_bps, info.upload_bps].every(v => v != null && Number.isFinite(Number(v)) && Number(v) >= 0);
+    next[id] = {
+      available: true, ready,
+      download: ready ? Number(info.download_bps) : 0,
+      upload: ready ? Number(info.upload_bps) : 0,
+      traffic_bytes: Number(info.traffic_bytes ?? (Number(info.rx_bytes || 0) + Number(info.tx_bytes || 0))),
+      cpu_usage: info.cpu_usage, memory_usage: info.memory_usage,
+      api_latency_ms: info.api_latency_ms,
+      uptime: info.uptime, network_interface: info.network_interface || '',
+      online_count: Number(info.online_count || 0), online_sessions: Number(info.online_sessions || 0),
+    };
+  }
+  return next;
+}
 
-          <linearGradient id="uploadGlow" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#a78bfa" />
-            <stop offset="100%" stopColor="#ec4899" />
-          </linearGradient>
-        </defs>
-
-        {[0.25, 0.5, 0.75].map(ratio => <line key={ratio} x1="0" x2={width} y1={height * ratio} y2={height * ratio} className="ov-chart-grid" />)}
-
-        <polyline points={buildPoints('down')} fill="none" stroke="url(#downloadGlow)" strokeWidth="5" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
-
-        <polyline points={buildPoints('up')} fill="none" stroke="url(#uploadGlow)" strokeWidth="4" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
+const Resource = ({ icon, name, value, detail }) => {
+  const known = value != null && Number.isFinite(Number(value));
+  const usage = known ? clampPercent(value) : 0;
+  return <div className="pv-resource" data-high={known && usage >= 90}>
+    <div className="pv-gauge" aria-hidden="true">
+      <svg viewBox="0 0 46 46">
+        <circle cx="23" cy="23" r="19" />
+        {known && <circle cx="23" cy="23" r="19" pathLength="100" strokeDasharray={usage + ' 100'} />}
       </svg>
-
-      <div className="ov-chart-caption">
-        <span>
-          <i className="ov-dot ov-dot-down" />{t("ui.a479c9c34e87")}</span>
-
-        <span>
-          <i className="ov-dot ov-dot-up" />{t("ui.8bdf057f91e7")}</span>
-
-        <span className="ov-chart-window">{t("ui.1f58be29707f")}</span>
-      </div>
-    </div>;
+      {icon}
+    </div>
+    <div><b dir="ltr">{name}</b>{detail && <small dir="ltr">{detail}</small>}</div>
+    <strong dir="ltr">{known ? usage.toFixed(1) + '%' : '—'}</strong>
+  </div>;
 };
-const ProgressLine = ({
-  label,
-  value,
-  accent
-}) => {
-  const percent = clampPercent(value);
-  return <div className="ov-progress-line">
-      <div className="ov-progress-title">
-        <span>{label}</span>
-        <strong>
-          {percent.toFixed(1)}%
-        </strong>
-      </div>
 
-      <div className="ov-progress-track">
-        <div className="ov-progress-fill" style={{
-        width: `${percent}%`,
-        background: accent
-      }} />
-      </div>
-    </div>;
+function Resources({ stats, serverError, paused, t }) {
+  const detail = key => stats?.[key + '_total'] ? formatBytes(stats[key + '_used'], 1) + ' / ' + formatBytes(stats[key + '_total'], 1) : '';
+  return <section className="pv-resources">
+    <div className="pv-resource-head">
+      <h3><FiCpu aria-hidden="true" />{t('ui.88a55778015f')}</h3>
+      <small>{paused ? t('chartPaused') : serverError ? t('dashboardLastSample') : !stats ? '—' : '15 s'}</small>
+    </div>
+    <Resource name="CPU" value={stats?.cpu} icon={<FiCpu />} />
+    <Resource name="RAM" value={stats?.memory_percent} detail={detail('memory')} icon={<BsDeviceSsd />} />
+    <Resource name={t('chartDisk')} value={stats?.disk_percent} detail={detail('disk')} icon={<FiHardDrive />} />
+    <div className="pv-up-since"><FiClock aria-hidden="true" />{t('dashboardUptime')}
+      <strong dir="ltr">{stats?.uptime != null ? formatUptime(stats.uptime) : '—'}</strong></div>
+  </section>;
+}
+const ProgressLine = ({ label, value }) => {
+  const valid = value != null && Number.isFinite(Number(value));
+  const percent = valid ? clampPercent(value) : 0;
+  return <div className="ov-progress-line" data-high={valid && percent >= 90}>
+    <div className="ov-progress-title"><span>{label}</span>
+      <strong dir="ltr">{valid ? percent.toFixed(1) + '%' : '—'}</strong>
+    </div>
+    <div className="ov-progress-track"><div className="ov-progress-fill" style={{ width: percent + '%' }} /></div>
+  </div>;
 };
-const NodeCard = ({
-  node,
-  metric,
-  online,
-  history
-}) => {
-  const visual = nodeVisual(node.name);
+
+function NodeCard({ node, metric, online, history, stale }) {
   const available = Boolean(metric?.available);
   const sampled = Boolean(metric?.ready);
-  return <div className="ov-node-card" style={{
-    borderTopColor: visual.accent
-  }}>
-      <div className="ov-node-header">
-        <div className="ov-node-name">
-          <span className="ov-node-flag">
-            {visual.flag}
-          </span>
-
-          <div>
-            <strong>{node.name}</strong>
-            <small>
-              {metric?.network_interface || (available ? node.protocol?.toUpperCase() : t('dashboardWaiting'))}
-            </small>
-          </div>
-        </div>
-
-        <div className={available ? "ov-status-pill online" : "ov-status-pill offline"}>
-          <span />
-          {available ? t("ui.c3e839df6084") : t("ui.e01fa717bacc")}
+  const status = !metric ? 'dashboardWaiting' : stale ? 'dashboardLastSample'
+    : available ? 'ui.c3e839df6084' : 'ui.e01fa717bacc';
+  return <div className="ov-node-card">
+    <div className="ov-node-header">
+      <div className="ov-node-name">
+        <span className="pv-stack" aria-hidden="true"><i /><i /><i /></span>
+        <div><strong dir="auto">{node.name}</strong>
+          <small>{metric?.network_interface || node.protocol?.toUpperCase() || '—'}</small>
         </div>
       </div>
-
-      <div className="ov-node-speed-grid">
-        <div>
-          <span className="download">{t("ui.a8acf221de4c")}</span>
-          <strong>
-            {sampled ? formatRate(metric.download) : t("ui.f536b5eaf524")}
-          </strong>
-        </div>
-        <div className="pv-sparkline">
-          <Suspense fallback={null}><NodeSparkline history={history || []} accent={visual.accent} /></Suspense>
-        </div>
-
-        <div>
-          <span className="upload">{t("ui.71887a34a9be")}</span>
-          <strong>
-            {sampled ? formatRate(metric.upload) : t("ui.f536b5eaf524")}
-          </strong>
-        </div>
+      {available && Number.isFinite(metric.api_latency_ms) && !stale &&
+        <span className="pv-node-latency">{t('chartApi')} <bdi dir="ltr">{metric.api_latency_ms.toFixed(1)} ms</bdi></span>}
+      <div className={'ov-status-pill ' + (!metric || stale ? 'waiting' : available ? 'online' : 'offline')}>
+        <span />{t(status)}
       </div>
-
-      <div className="ov-node-facts">
-        <div>
-          <span>{t("ui.c3e839df6084")}</span>
-          <strong>{online}</strong>
-        </div>
-
-        <div>
-          <span>{t("ui.3d139ce07b92")}</span>
-          <strong>
-            {formatBytes(metric?.traffic_bytes)}
-          </strong>
-        </div>
-
-        <div>
-          <span>{t("ui.6aafa80cab6f")}</span>
-          <strong>
-            {formatUptime(metric?.uptime)}
-          </strong>
-        </div>
+    </div>
+    <div className="ov-node-speed-grid">
+      <div><span className="download">{t('ui.a8acf221de4c')}</span>
+        <strong dir="ltr">{sampled ? formatRate(metric.download) : '—'}</strong>
       </div>
-
-      <div className="ov-node-progress">
-        <ProgressLine label="CPU" value={metric?.cpu_usage} accent={visual.accent} />
-
-        <ProgressLine label="RAM" value={metric?.memory_usage} accent={visual.accent} />
+      <div className="pv-sparkline">
+        <Suspense fallback={null}><NodeSparkline history={history} /></Suspense>
       </div>
-    </div>;
-};
+      <div><span className="upload">{t('ui.71887a34a9be')}</span>
+        <strong dir="ltr">{sampled ? formatRate(metric.upload) : '—'}</strong>
+      </div>
+    </div>
+    <div className="ov-node-facts">
+      <div><span>{t('ui.c3e839df6084')}</span><strong>{available ? online : '—'}</strong></div>
+      <div><span>{t('ui.3d139ce07b92')}</span><strong dir="ltr">{available ? formatBytes(metric.traffic_bytes) : '—'}</strong></div>
+      <div><span>{t('ui.6aafa80cab6f')}</span><strong dir="ltr">{metric?.uptime != null ? formatUptime(metric.uptime) : '—'}</strong></div>
+    </div>
+    <div className="ov-node-progress">
+      <ProgressLine label="CPU" value={metric?.cpu_usage} />
+      <ProgressLine label="RAM" value={metric?.memory_usage} />
+    </div>
+  </div>;
+}
 const ServerStats = () => {
   const {
     t
@@ -273,7 +187,10 @@ const ServerStats = () => {
   });
   // PVN-1017: rolling per-node down/up history for the sparklines.
   const nodeHistoryRef = useRef({});
-  const pollBusy = useRef(false);
+  const [seconds, setSeconds] = useState(60);
+  const [paused, setPaused] = useState(false);
+  const lastRead = useRef(null);
+  const gap = useRef(false);
   useEffect(() => {
     if (typeof window !== 'undefined') {
       window.localStorage.setItem('ov-dashboard-theme', themeMode);
@@ -300,6 +217,7 @@ const ServerStats = () => {
   }, []);
   useEffect(() => {
     let active = true;
+    if (paused) return;
     const fetchServer = async signal => {
       try {
         const response = await apiClient.get('/server/info', {
@@ -311,9 +229,14 @@ const ServerStats = () => {
           setServerError('');
         }
       } catch (error) {
-        if (active) setServerError(nodeRequestError(error, {}, 'Unable to load server information.'));
+        if (active && !signal.aborted) setServerError(nodeRequestError(error, {}, 'Unable to load server information.'));
       }
     };
+    const stopServer = startVisiblePolling(fetchServer, 15000);
+    return () => { active = false; stopServer(); };
+  }, [paused]);
+  useEffect(() => {
+    let active = true;
     const fetchNodes = async () => {
       try {
         const response = await apiClient.get('/nodes/', {
@@ -327,222 +250,60 @@ const ServerStats = () => {
       }
     };
     fetchNodes();
-    const stopServer = startVisiblePolling(fetchServer, 15000);
-    return () => {
-      active = false;
-      stopServer();
-    };
+    return () => { active = false; };
   }, []);
   useEffect(() => {
-    if (!nodes.length) {
-      return undefined;
-    }
-    let active = true;
-
-    // PVNETWORK_DASHBOARD_AGGREGATED_POLL_V1
+    if (!nodes.length || paused) return undefined;
     const pollNodes = async signal => {
-      if (
-        !active ||
-        pollBusy.current ||
-        (
-          typeof document !== 'undefined' &&
-          document.hidden
-        )
-      ) {
-        return;
-      }
-      pollBusy.current = true;
       try {
-        const response = await apiClient.get('/server/dashboard-live', {
-          signal,
-          timeout: 10000
-        });
+        const response = await apiClient.get('/server/dashboard-live', { signal, timeout: 10000 });
+        if (signal.aborted) return;
         const payload = response.data?.data;
         if (!Array.isArray(payload?.nodes) || response.data?.success === false) {
-          if (active) setSampleFailed(true);
+          gap.current = true;
+          setSampleFailed(true);
           return;
         }
-        const rows = payload.nodes;
-        if (active && payload.presence) {
-          setPresence(payload.presence);
-        }
-
-        /*
-         * PVNETWORK_RATE_SAMPLE_TIME_V1
-         *
-         * Rate is calculated only from a genuinely
-         * new backend counter sample.
-         *
-         * Cached/repeated responses never generate
-         * fake zero or spike values.
-         */
-
-        const next = {};
-
-        rows.forEach(info => {
-
-          const nodeId =
-            Number(info.id);
-
-          if (
-            !nodeId ||
-            !info.available
-          ) {
-
-            next[nodeId] = {
-              ...(next[nodeId] || {}),
-              available: false,
-              ready: false,
-              download: 0,
-              upload: 0,
-              online_count: 0,
-              online_sessions: 0
-            };
-
-            return;
+        const at = sampleTime(payload);
+        // A shared cached snapshot is not another sample. Never compare the
+        // collector's clock with the operator machine's wall clock.
+        const last = lastRead.current;
+        if (last && at <= last.at) {
+          if (performance.now() - last.received > 2500) {
+            gap.current = true;
+            setSampleFailed(true);
           }
-
-
-          /*
-           * PVNETWORK_FRONTEND_SERVER_RATE_V2
-           *
-           * Rate is calculated by the backend with
-           * per-node timestamps and a rolling window.
-           * Browser timing is NOT used anymore.
-           */
-          const rx =
-            Number(
-              info.rx_bytes || 0
-            );
-          
-          const tx =
-            Number(
-              info.tx_bytes || 0
-            );
-          
-          const download =
-            Number(
-              info.download_bps || 0
-            );
-          
-          const upload =
-            Number(
-              info.upload_bps || 0
-            );
-          
-          const ready =
-            Boolean(
-              info.rate_ready
-            );
-          
-          next[nodeId] = {
-            available: true,
-            ready,
-
-            download:
-              Math.max(
-                0,
-                download
-              ),
-
-            upload:
-              Math.max(
-                0,
-                upload
-              ),
-
-            rx_bytes: rx,
-            tx_bytes: tx,
-
-            traffic_bytes:
-              Number(
-                info.traffic_bytes
-                ?? rx + tx
-              ),
-
-            cpu_usage:
-              Number(
-                info.cpu_usage || 0
-              ),
-
-            memory_usage:
-              Number(
-                info.memory_usage || 0
-              ),
-
-            uptime:
-              Number(
-                info.uptime || 0
-              ),
-
-            boot_time:
-              Number(
-                info.boot_time || 0
-              ),
-
-            network_interface:
-              info.network_interface || '',
-
-            online_count:
-              Number(
-                info.online_count || 0
-              ),
-
-            online_sessions:
-              Number(
-                info.online_sessions || 0
-              )
-          };
-        });
-
-        if (active) {
-          setSampleFailed(false);
-          setNodeMetrics(next);
-          const liveTotals = Object.values(next).filter(metric => metric.available && metric.ready).reduce((acc, metric) => {
-            acc.down += metric.download || 0;
-            acc.up += metric.upload || 0;
-            return acc;
-          }, {
-            down: 0,
-            up: 0
-          });
-          setHistory(old => [...old, liveTotals].slice(-HISTORY_POINTS));
-          // PVN-1017: rolling per-node sparkline history.
-          const nextNodeHistory = {};
-          Object.entries(next).forEach(([id, metric]) => {
-            if (!metric || !metric.ready) return;
-            const prev = (nodeHistoryRef.current[id] || []).slice(-(HISTORY_POINTS - 1));
-            nextNodeHistory[id] = [...prev, { down: metric.download || 0, up: metric.upload || 0 }];
-          });
-          nodeHistoryRef.current = nextNodeHistory;
+          return;
         }
-      } catch (error) {
-        /*
-         * PVNETWORK_DASHBOARD_TRANSIENT_FAILOPEN_V1
-         *
-         * A temporary slow/offline node must not break
-         * the whole admin dashboard.
-         *
-         * Keep the last valid metrics and retry on the
-         * next poll automatically.
-         */
-        if (active && !signal?.aborted) {
+        lastRead.current = { at, received: performance.now() };
+        const next = readMetrics(payload.nodes, nodes);
+        const histories = {};
+        let down = 0, up = 0, count = 0;
+        for (const [id, metric] of Object.entries(next)) {
+          if (!metric.ready) continue;
+          count++;
+          down += metric.download;
+          up += metric.upload;
+          histories[id] = appendSample(nodeHistoryRef.current[id] || [], {
+            down: metric.download, up: metric.upload, at, gap: gap.current,
+          });
+        }
+        nodeHistoryRef.current = histories;
+        const point = { at, down, up, gap: gap.current };
+        if (count) setHistory(old => appendSample(old, point));
+        gap.current = !count;
+        setSampleFailed(false);
+        setPresence(payload.presence ?? { online_users: null });
+        setNodeMetrics(next);
+      } catch {
+        if (!signal.aborted) {
+          gap.current = true;
           setSampleFailed(true);
-          console.warn(
-            'Dashboard live metrics transient failure:',
-            error?.message || error
-          );
         }
-      } finally {
-        pollBusy.current = false;
       }
     };
-    const stopNodes = startVisiblePolling(pollNodes, SAMPLE_INTERVAL);
-    return () => {
-      active = false;
-      stopNodes();
-    };
-  }, [nodes]);
+    return startVisiblePolling(pollNodes, SAMPLE_INTERVAL);
+  }, [nodes, paused]);
   const totals = useMemo(() => {
     let download = 0;
     let upload = 0;
@@ -582,673 +343,81 @@ const ServerStats = () => {
     };
   }, [nodes, nodeMetrics, presence]);
   const liveReady = totals.sampledNodes > 0;
-  const live = liveReady && !sampleFailed;
-  const sampleLabel = live ? 'ui.2efef14fa30b' : sampleFailed && liveReady ? 'dashboardLastSample' : 'dashboardNoLive';
+  const live = liveReady && !sampleFailed && !paused;
+  const sampleLabel = paused ? 'chartPaused' : live ? 'ui.2efef14fa30b'
+    : sampleFailed && liveReady ? 'dashboardLastSample' : 'dashboardNoLive';
+  const received = lastRead.current != null;
+  const pauseLabel = t(paused ? 'chartResume' : 'chartPause');
   return <div id="dashboard-view" className="view ovdash" data-theme={themeMode}>
-      {(dashboardError || serverError) && <div className="monitor-form">
-        <p className="error-message" role="alert">{dashboardError || serverError}</p>
-        <button className="btn" onClick={() => window.location.reload()}>
-          {t('retry', 'Retry')}
+    {(dashboardError || serverError) && <div className="monitor-form">
+      <p className="error-message" role="alert">{dashboardError || serverError}</p>
+      <button className="btn" onClick={() => window.location.reload()}>{t('retry', 'Retry')}</button>
+    </div>}
+    <div className="ov-dashboard-header">
+      <h2>{t('dashboard')}</h2>
+      <div className="ov-dashboard-header-tools">
+        <div className="ov-live-badge" data-live={live} role="status">
+          <i aria-hidden="true" />{t(sampleLabel)}
+        </div>
+        {panelVersion && <div className="ov-version-badge">v{panelVersion}</div>}
+        <button type="button" className="ov-theme-toggle" aria-label={themeMode === 'dark' ? t('ui.fc4509124987') : t('ui.c29220f9585c')} onClick={() => setThemeMode(prev => prev === 'dark' ? 'light' : 'dark')}
+          title={themeMode === 'dark' ? t('ui.fc4509124987') : t('ui.c29220f9585c')}>
+          {themeMode === 'dark' ? <FiSun /> : <FiMoon />}
+          <span>{t(themeMode === 'dark' ? 'ui.a36ef8aba229' : 'ui.ae1ef0143294')}</span>
         </button>
-      </div>}
-      <style>{`
-        .ovdash {
-          --ov-accent-cyan: #22d3ee;
-          --ov-accent-blue: #3b82f6;
-          --ov-accent-purple: #c084fc;
-          --ov-accent-green: #34d399;
-          --ov-accent-orange: #fb923c;
-          --ov-accent-pink: #f472b6;
-          --ov-radius: 18px;
-          color: var(--ov-text);
-          background: var(--ov-page-bg);
-          border-radius: 20px;
-          transition:
-            background .25s ease,
-            color .25s ease;
-        }
-
-        .ovdash * {
-          box-sizing: border-box;
-        }
-
-        .ov-dashboard-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 16px;
-          margin-bottom: 18px;
-        }
-
-        .ov-dashboard-header h2 {
-          margin: 0;
-          color: var(--ov-text);
-        }
-
-        .ov-dashboard-header-tools {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          flex-wrap: wrap;
-          justify-content: flex-end;
-        }
-
-        .ov-theme-toggle {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          padding: 9px 14px;
-          border-radius: 999px;
-          border: 1px solid var(--ov-border);
-          background: var(--ov-toggle-bg);
-          color: var(--ov-text);
-          cursor: pointer;
-          font-size: 12px;
-          font-weight: 700;
-          transition:
-            all .2s ease;
-          box-shadow: var(--ov-card-shadow);
-        }
-
-        .ov-theme-toggle:hover {
-          transform: translateY(-1px);
-          border-color: var(--ov-accent-blue);
-        }
-
-        .ov-live-badge {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          padding: 7px 12px;
-          border-radius: 999px;
-          background:
-            rgba(34, 197, 94, .10);
-          border:
-            1px solid
-            rgba(34, 197, 94, .22);
-          color: #16a34a;
-          font-size: 12px;
-          font-weight: 700;
-        }
-
-        .ov-live-badge i {
-          width: 8px;
-          height: 8px;
-          border-radius: 50%;
-          background: #22c55e;
-          box-shadow:
-            0 0 16px #22c55e;
-        }
-
-        .ov-version-badge {
-          display: inline-flex;
-          align-items: center;
-          padding: 7px 12px;
-          border-radius: 999px;
-          border: 1px solid var(--ov-border);
-          background: var(--ov-toggle-bg);
-          color: var(--ov-text);
-          opacity: .75;
-          font-size: 12px;
-          font-weight: 700;
-          letter-spacing: .02em;
-          font-variant-numeric: tabular-nums;
-        }
-
-        .ov-hero {
-          position: relative;
-          overflow: hidden;
-          padding: 30px;
-          border-radius: 24px;
-          border:
-            1px solid
-            var(--ov-hero-border);
-          background: var(--ov-hero-bg);
-          box-shadow: var(--ov-card-shadow);
-          margin-bottom: 18px;
-        }
-
-        .ov-hero::after {
-          content: "";
-          position: absolute;
-          width: 260px;
-          height: 260px;
-          right: -110px;
-          top: -140px;
-          border-radius: 50%;
-          background: var(--ov-hero-orb);
-          filter: blur(8px);
-          pointer-events: none;
-        }
-
-        .ov-hero-label {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          gap: 10px;
-          color: var(--ov-hero-label);
-          font-size: 13px;
-          letter-spacing: 1.7px;
-          font-weight: 800;
-          text-transform: uppercase;
-        }
-
-        .ov-hero-value {
-          position: relative;
-          z-index: 1;
-          text-align: center;
-          margin:
-            12px 0 22px;
-          font-size:
-            clamp(
-              44px,
-              7vw,
-              84px
-            );
-          line-height: 1;
-          font-weight: 850;
-          letter-spacing: -3px;
-          color: var(--ov-hero-value);
-          text-shadow: var(--ov-hero-shadow);
-        }
-
-        .ov-hero-rates {
-          display: grid;
-          grid-template-columns:
-            repeat(2, minmax(0, 1fr));
-          gap: 12px;
-          max-width: 740px;
-          margin:
-            0 auto 18px;
-        }
-
-        .ov-hero-rate {
-          padding: 15px 18px;
-          border-radius: 16px;
-          background: var(--ov-surface-soft);
-          border:
-            1px solid
-            var(--ov-border);
-          text-align: center;
-        }
-
-        .ov-hero-rate span {
-          display: block;
-          color: var(--ov-muted);
-          font-size: 12px;
-          margin-bottom: 5px;
-        }
-
-        .ov-hero-rate strong {
-          color: #f8fafc;
-          font-size: 22px;
-        }
-
-        .ov-hero-rate.download strong {
-          color: #22d3ee;
-        }
-
-        .ov-hero-rate.upload strong {
-          color: #c084fc;
-        }
-
-        .ov-chart-wrap {
-          position: relative;
-          z-index: 1;
-          margin-top: 8px;
-          padding:
-            14px 14px 10px;
-          border-radius: 17px;
-          background: var(--ov-chart-bg);
-          border:
-            1px solid
-            var(--ov-border-soft);
-        }
-
-        .ov-chart {
-          display: block;
-          width: 100%;
-          height: 190px;
-        }
-
-        .ov-chart-grid {
-          stroke: var(--ov-grid);
-          stroke-width: 1;
-        }
-
-        .ov-chart-caption {
-          display: flex;
-          align-items: center;
-          gap: 18px;
-          margin-top: 8px;
-          color: var(--ov-muted);
-          font-size: 11px;
-        }
-
-        .ov-chart-caption span {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-        }
-
-        .ov-chart-window {
-          margin-left: auto;
-        }
-
-        .ov-dot {
-          display: inline-block;
-          width: 7px;
-          height: 7px;
-          border-radius: 50%;
-        }
-
-        .ov-dot-down {
-          background: #22d3ee;
-          box-shadow:
-            0 0 9px #22d3ee;
-        }
-
-        .ov-dot-up {
-          background: #c084fc;
-          box-shadow:
-            0 0 9px #c084fc;
-        }
-
-        .ov-summary-grid {
-          display: grid;
-          grid-template-columns:
-            repeat(4, minmax(0, 1fr));
-          gap: 14px;
-          margin-bottom: 24px;
-        }
-
-        .ov-metric-box {
-          min-height: 104px;
-          display: flex;
-          align-items: center;
-          gap: 13px;
-          padding: 17px;
-          border:
-            1px solid var(--ov-border);
-          border-radius: 18px;
-          background: var(--ov-bg);
-          box-shadow: var(--ov-card-shadow);
-        }
-
-        .ov-metric-icon {
-          width: 46px;
-          height: 46px;
-          flex: 0 0 46px;
-          display: grid;
-          place-items: center;
-          border-radius: 14px;
-          font-size: 21px;
-        }
-
-        .ov-metric-content {
-          min-width: 0;
-        }
-
-        .ov-metric-content span {
-          display: block;
-          color: var(--ov-muted);
-          font-size: 11px;
-          margin-bottom: 4px;
-        }
-
-        .ov-metric-content strong {
-          display: block;
-          color: var(--ov-text);
-          font-size: 20px;
-          white-space: nowrap;
-        }
-
-        .ov-metric-content small {
-          display: block;
-          color: #64748b;
-          font-size: 10px;
-          margin-top: 3px;
-        }
-
-        .ov-section-title {
-          margin:
-            26px 0 12px;
-          display: flex;
-          align-items: center;
-          gap: 9px;
-          font-size: 15px;
-          font-weight: 750;
-        }
-
-        .ov-node-grid {
-          display: grid;
-          grid-template-columns:
-            repeat(2, minmax(0, 1fr));
-          gap: 15px;
-        }
-
-        .ov-node-card {
-          border:
-            1px solid var(--ov-border);
-          border-top:
-            3px solid #38bdf8;
-          border-radius: 19px;
-          padding: 18px;
-          background: var(--ov-bg);
-          box-shadow: var(--ov-card-shadow);
-        }
-
-        .ov-node-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 12px;
-          margin-bottom: 17px;
-        }
-
-        .ov-node-name {
-          display: flex;
-          align-items: center;
-          gap: 11px;
-        }
-
-        .ov-node-flag {
-          font-size: 27px;
-        }
-
-        .ov-node-name strong {
-          display: block;
-          color: var(--ov-text);
-          font-size: 17px;
-        }
-
-        .ov-node-name small {
-          display: block;
-          color: var(--ov-muted);
-          margin-top: 2px;
-          font-size: 10px;
-        }
-
-        .ov-status-pill {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 5px 9px;
-          border-radius: 999px;
-          font-size: 10px;
-          font-weight: 750;
-        }
-
-        .ov-status-pill span {
-          width: 7px;
-          height: 7px;
-          border-radius: 50%;
-        }
-
-        .ov-status-pill.online {
-          color: #4ade80;
-          background:
-            rgba(34, 197, 94, .10);
-        }
-
-        .ov-status-pill.online span {
-          background: #22c55e;
-          box-shadow:
-            0 0 9px #22c55e;
-        }
-
-        .ov-status-pill.offline {
-          color: #fb7185;
-          background:
-            rgba(244, 63, 94, .10);
-        }
-
-        .ov-status-pill.offline span {
-          background: #f43f5e;
-        }
-
-        .ov-node-speed-grid {
-          display: grid;
-          grid-template-columns:
-            repeat(2, minmax(0, 1fr));
-          gap: 10px;
-          margin-bottom: 14px;
-        }
-
-        .ov-node-speed-grid > div {
-          padding: 12px;
-          border-radius: 13px;
-          background: var(--ov-surface-soft);
-          border:
-            1px solid
-            var(--ov-border-soft);
-        }
-
-        .ov-node-speed-grid span {
-          display: block;
-          font-size: 10px;
-          margin-bottom: 5px;
-        }
-
-        .ov-node-speed-grid .download {
-          color: #22d3ee;
-        }
-
-        .ov-node-speed-grid .upload {
-          color: #c084fc;
-        }
-
-        .ov-node-speed-grid strong {
-          display: block;
-          color: var(--ov-text);
-          font-size: 17px;
-        }
-
-        .ov-node-facts {
-          display: grid;
-          grid-template-columns:
-            repeat(3, minmax(0, 1fr));
-          gap: 9px;
-          margin-bottom: 16px;
-        }
-
-        .ov-node-facts > div {
-          padding: 10px;
-          text-align: center;
-          border-radius: 12px;
-          background: var(--ov-chip-bg);
-        }
-
-        .ov-node-facts span {
-          display: block;
-          color: var(--ov-muted);
-          font-size: 9px;
-          margin-bottom: 4px;
-        }
-
-        .ov-node-facts strong {
-          color: var(--ov-text);
-          font-size: 13px;
-        }
-
-        .ov-node-progress {
-          display: grid;
-          gap: 10px;
-        }
-
-        .ov-progress-title {
-          display: flex;
-          justify-content: space-between;
-          color: var(--ov-muted);
-          font-size: 10px;
-          margin-bottom: 5px;
-        }
-
-        .ov-progress-title strong {
-          color: var(--ov-text);
-        }
-
-        .ov-progress-track {
-          height: 6px;
-          overflow: hidden;
-          border-radius: 999px;
-          background:
-            rgba(148, 163, 184, .12);
-        }
-
-        .ov-progress-fill {
-          height: 100%;
-          border-radius: inherit;
-          transition:
-            width .35s ease;
-        }
-
-        .pvnetwork-panel-grid {
-          display: grid;
-          grid-template-columns:
-            repeat(4, minmax(0, 1fr));
-          gap: 12px;
-        }
-
-        .ov-footnote {
-          margin-top: 16px;
-          color: var(--ov-subtle);
-          font-size: 10px;
-          text-align: center;
-        }
-
-        @media (max-width: 1050px) {
-          .ov-summary-grid,
-          .pvnetwork-panel-grid {
-            grid-template-columns:
-              repeat(2, minmax(0, 1fr));
-          }
-        }
-
-        @media (max-width: 760px) {
-          .ov-hero {
-            padding: 20px 14px;
-            border-radius: 18px;
-          }
-
-          .ov-hero-value {
-            letter-spacing: -2px;
-          }
-
-          .ov-hero-rates,
-          .ov-summary-grid,
-          .pvnetwork-panel-grid,
-          .ov-node-grid {
-            grid-template-columns: 1fr;
-          }
-
-          .ov-chart {
-            height: 150px;
-          }
-
-          .ov-node-speed-grid {
-            grid-template-columns: 1fr 1fr;
-          }
-        }
-      `}</style>
-
-
-      <div className="ov-dashboard-header">
-        <h2>{t('dashboard')}</h2>
-
-        <div className="ov-dashboard-header-tools">
-          <button type="button" className="ov-theme-toggle" onClick={() => setThemeMode(prev => prev === 'dark' ? 'light' : 'dark')} title={themeMode === 'dark' ? t("ui.fc4509124987") : t("ui.c29220f9585c")}>
-            {themeMode === 'dark' ? <>
-                <FiSun />
-                <span>{t("ui.a36ef8aba229")}</span>
-              </> : <>
-                <FiMoon />
-                <span>{t("ui.ae1ef0143294")}</span>
-              </>}
-          </button>
-
-          <div className="ov-live-badge" data-live={live} role="status">
-            <i aria-hidden="true" />{t(sampleLabel)}</div>
-          {panelVersion && <div className="ov-version-badge">v{panelVersion}</div>}
-        </div>
       </div>
-
-
+    </div>
+    <div className="ov-summary-grid">
+      <MetricBox icon={<FiUsers />} label={t('onlineUsers')} value={received ? Number(totals.online).toLocaleString() : '—'}
+        hint={presence.online_users != null ? t('chartUnique') : t('dashboardWaiting')} />
+      <MetricBox icon={<FiServer />} label={t('nodesActive')} value={received ? totals.activeNodes + ' / ' + nodes.length : '—'}
+        hint={received ? t('chartReporting', { count: totals.sampledNodes }) : t('dashboardWaiting')} />
+      <MetricBox icon={<FiDownload />} label={t('dashboardTraffic')} value={totals.activeNodes ? formatBytes(totals.traffic) : '—'} hint={t('dashboardCombined')} />
+      <MetricBox icon={<FiActivity />} label={t('dashboardSessions')} value={totals.activeNodes ? totals.onlineSessions : '—'}
+        hint={live ? <>{t('dashboardRefresh')} · <bdi dir="ltr">1 s</bdi></> : t(sampleLabel)} />
+    </div>
+    <div className="pv-monitor">
       <section className="ov-hero" aria-label={t('ui.3c303fbd4264')}>
-        <div className="ov-hero-label">
-          <FiActivity />{t("ui.4c6882a75164")}</div>
-
-        <div className="ov-hero-value" dir="auto">
-          {liveReady ? formatRate(totals.live) : t("ui.f536b5eaf524")}
+        <div className="pv-traffic-head">
+          <h3 className="ov-hero-label"><FiActivity aria-hidden="true" />{t('ui.3c303fbd4264')}</h3>
+          <div className="pv-traffic-tools">
+            <div className="pv-time-range" role="group" aria-label={t('chartWindow')} dir="ltr">
+              {[30, 60, 90].map(s => <button key={s} type="button" aria-pressed={seconds === s}
+                onClick={() => setSeconds(s)}>{s} s</button>)}
+            </div>
+            <button type="button" className="pv-pause" title={pauseLabel} aria-label={pauseLabel} onClick={() => {
+              gap.current = true;
+              if (paused) setSampleFailed(true);
+              setPaused(v => !v);
+            }}>{paused ? <FiPlay /> : <FiPause />}</button>
+          </div>
         </div>
-
         <div className="ov-hero-rates">
+          <div className="ov-hero-value" dir="auto">{liveReady ? formatRate(totals.live) : t('ui.f536b5eaf524')}</div>
           <div className="ov-hero-rate download">
-            <span>{t("ui.e2ff93e8b816")}</span>
-
-            <strong>
-              {liveReady ? formatRate(totals.download) : '—'}
-            </strong>
+            <span>{t('ui.e2ff93e8b816')}</span>
+            <strong dir="ltr">{liveReady ? formatRate(totals.download) : '—'}</strong>
           </div>
-
           <div className="ov-hero-rate upload">
-            <span>{t("ui.92dcf820e9f9")}</span>
-
-            <strong>
-              {liveReady ? formatRate(totals.upload) : '—'}
-            </strong>
+            <span>{t('ui.92dcf820e9f9')}</span>
+            <strong dir="ltr">{liveReady ? formatRate(totals.upload) : '—'}</strong>
           </div>
         </div>
-
-        <Suspense fallback={<LiveChart history={history} />}>
-          <LiveAreaChart history={history} />
+        <Suspense fallback={<div className="ov-chart-wrap" />}>
+          <LiveAreaChart history={history} seconds={seconds} />
         </Suspense>
       </section>
-
-
-      <div className="ov-summary-grid">
-        <MetricBox icon={<FiUsers />} label={t('onlineUsers')} value={Number(totals.online || 0).toLocaleString()} hint={t('dashboardSessions') + ' · ' + totals.onlineSessions} />
-        <MetricBox icon={<FiServer />} label={t('nodesActive')} value={totals.activeNodes + ' / ' + nodes.length} />
-        <MetricBox icon={<FiDownload />} label={t('dashboardTraffic')} value={formatBytes(totals.traffic)} hint={t('dashboardCombined')} />
-        <MetricBox icon={<FiClock />} label={t('dashboardRefresh')} value={SAMPLE_INTERVAL / 1000 + ' s'} />
-      </div>
-
-
-      <h3 className="ov-section-title">
-        <FiServer />{t("ui.092505a4182e")}</h3>
-
-      <div className="ov-node-grid">
-        {nodes.map(node => <NodeCard
-          key={node.id}
-          node={node}
-          metric={nodeMetrics[node.id]}
-          history={nodeHistoryRef.current[node.id]}
-          online={Number(
-            presence.managed_online_by_node?.[node.id]
-            ?? nodeMetrics[node.id]?.online_count
-            ?? 0
-          )}
-        />)}
-      </div>
-
-
-      {stats && <>
-          <h3 className="ov-section-title">
-            <FiCpu />{t("ui.88a55778015f")}</h3>
-
-          <div className="pvnetwork-panel-grid">
-            <MetricBox icon={<FiCpu />} label="CPU" value={`${Number(stats.cpu || 0).toFixed(1)}%`} />
-
-            <MetricBox icon={<BsDeviceSsd />} label="RAM" value={`${Number(stats.memory_percent || 0).toFixed(1)}%`} hint={`${formatBytes(stats.memory_used)} / ${formatBytes(stats.memory_total)}`} />
-
-            <MetricBox icon={<FiHardDrive />} label="Disk" value={`${Number(stats.disk_percent || 0).toFixed(1)}%`} hint={`${formatBytes(stats.disk_used)} / ${formatBytes(stats.disk_total)}`} />
-
-            <MetricBox icon={<FiClock />} label={t('dashboardUptime')} value={formatUptime(stats.uptime)} />
-          </div>
-        </>}
-
-
-      <div className="ov-footnote">{t("ui.47ada210814e")}</div>
-    </div>;
+      <Resources stats={stats} serverError={serverError} paused={paused} t={t} />
+    </div>
+    <h3 className="ov-section-title"><FiServer aria-hidden="true" />{t('ui.092505a4182e')}</h3>
+    <div className="ov-node-grid">
+      {nodes.map(node => <NodeCard
+        key={node.id} node={node} metric={nodeMetrics[node.id]} stale={!live && (paused || sampleFailed)}
+        history={nodeHistoryRef.current[node.id]}
+        online={Number(presence.managed_online_by_node?.[node.id] ?? nodeMetrics[node.id]?.online_count ?? 0)}
+      />)}
+    </div>
+    <div className="ov-footnote">{t('ui.47ada210814e')}</div>
+  </div>;
 };
 export default ServerStats;

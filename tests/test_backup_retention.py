@@ -57,8 +57,9 @@ class RealtimeRateWindowTests(unittest.TestCase):
 
     def test_sparkline_plots_upload_too(self):
         spark = (ROOT / 'frontend' / 'src' / 'components' / 'NodeSparkline.jsx').read_text(encoding='utf-8')
-        self.assertIn('dataKey="down"', spark)
-        self.assertIn('dataKey="up"', spark)
+        self.assertIn('d={plot.down.line} stroke="var(--chart-down-stroke)"', spark)
+        self.assertIn('d={plot.up.line} stroke="var(--chart-up-stroke)"', spark)
+        self.assertIn('strokeDasharray=', spark)
 
     def test_speed_cell_widths_are_fixed(self):
         css = (ROOT / 'frontend' / 'src' / 'components' / 'UserTable.css').read_text(encoding='utf-8')

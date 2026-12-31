@@ -153,7 +153,7 @@ jobs:
         working-directory: frontend
         run: |
           npm ci
-          node --test tests/node-request-error.test.mjs tests/visible-polling.test.mjs
+          node --test tests/node-request-error.test.mjs tests/visible-polling.test.mjs tests/traffic-series.test.mjs
           npm run lint -- --quiet
           npm run build
 
@@ -194,6 +194,7 @@ jobs:
           PV_DEPLOY_NATIVE_ZOOM=1 PV_DEPLOY_WIDTHS=1280 PV_DEPLOY_REPORT=/tmp/pvnetwork-deployment-zoom-accessibility.json node tests/deployment-terminal-smoke.mjs
           node tests/panel-efficiency-smoke.mjs
           node tests/golden-shield-smoke.mjs
+          node tests/traffic-monitor-smoke.mjs
           node tests/online-user-truth-smoke.mjs
           node tests/responsive-smoke.mjs
           node tests/inline-quick-edit-smoke.mjs

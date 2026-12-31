@@ -1,4 +1,13 @@
 {
+  "chartApi": "API 响应",
+  "chartPause": "暂停更新",
+  "chartResume": "继续更新",
+  "chartPaused": "已暂停",
+  "chartWindow": "图表时间范围",
+  "chartInspect": "查看流量采样",
+  "chartDisk": "磁盘",
+  "chartReporting": "正在上报 · {{count}}",
+  "chartUnique": "独立账户",
   "otpOrRecovery": "验证码或恢复码（如已启用）",
   "loginLimited": "尝试次数过多。请在一分钟后重试。",
   "loginUnavailable": "无法登录。请检查网络连接后重试。",

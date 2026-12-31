@@ -1,4 +1,13 @@
 {
+  "chartApi": "Resposta da API",
+  "chartPause": "Pausar atualizações",
+  "chartResume": "Retomar atualizações",
+  "chartPaused": "Em pausa",
+  "chartWindow": "Intervalo do gráfico",
+  "chartInspect": "Examinar amostras de tráfego",
+  "chartDisk": "Disco",
+  "chartReporting": "Com medição · {{count}}",
+  "chartUnique": "Contas únicas",
   "otpOrRecovery": "Código de autenticação ou recuperação (se ativado)",
   "loginLimited": "Muitas tentativas. Tente novamente em um minuto.",
   "loginUnavailable": "Não foi possível entrar. Verifique a conexão e tente novamente.",
