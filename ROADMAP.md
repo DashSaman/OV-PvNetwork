@@ -4,6 +4,8 @@
 
 ## Current release validation
 
+- `PVN-1058` / `v1.0.70` covers the panel design, optional sign-in graphics and clarity of live readings. [Interface candidate](docs/RELEASE-NOTES-v1.0.70.md) · [Verified deployment](docs/DEPLOYMENT-v1.0.70.md) · [فارسی](docs/RELEASE-NOTES-v1.0.70.fa.md)
+
 - `PVN-1057` / `v1.0.69` covers native accounting, authenticated lease refresh and compatibility with current agents. [Candidate scope and rollout](docs/RELEASE-NOTES-v1.0.69.md) · [فارسی](docs/RELEASE-NOTES-v1.0.69.fa.md)
 
 - `PVN-1056` / `v1.0.68` passed [scoped panel deployment and recovery checks](docs/DEPLOYMENT-v1.0.68.md). [Candidate scope](docs/RELEASE-NOTES-v1.0.68.md) · [راهنمای تصویری](docs/UI-GUIDE.fa.md#candidate-68). Published installer pin stays at v1.0.67.

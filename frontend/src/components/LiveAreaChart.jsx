@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Area,
   AreaChart,
+  CartesianGrid,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -37,28 +38,30 @@ const LiveAreaChart = ({ history = [] }) => {
   };
 
   return (
-    <div className="ov-chart-wrap" style={{ width: '100%', height: 200 }}>
+    <div className="ov-chart-wrap" dir="ltr" style={{ width: '100%', height: 200 }}>
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 10, right: 8, bottom: 0, left: 0 }}>
           <defs>
             <linearGradient id="pvDownFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.55} />
-              <stop offset="100%" stopColor="#22d3ee" stopOpacity={0.04} />
+              <stop offset="0%" stopColor="var(--chart-down-stroke)" stopOpacity={0.34} />
+              <stop offset="100%" stopColor="var(--chart-down-stroke)" stopOpacity={0.04} />
             </linearGradient>
             <linearGradient id="pvUpFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#ff8a2a" stopOpacity={0.5} />
-              <stop offset="100%" stopColor="#ff8a2a" stopOpacity={0.04} />
+              <stop offset="0%" stopColor="var(--chart-up-stroke)" stopOpacity={0.22} />
+              <stop offset="100%" stopColor="var(--chart-up-stroke)" stopOpacity={0.04} />
             </linearGradient>
           </defs>
+          <CartesianGrid vertical={false} stroke="var(--border-color)" strokeDasharray="3 5" />
           <XAxis dataKey="i" hide />
           <YAxis
-            width={64}
-            tick={{ fill: '#9aa3b5', fontSize: 10 }}
+            width={86}
+            tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
             tickFormatter={fmtBits}
             axisLine={false}
             tickLine={false}
           />
           <Tooltip
+            itemStyle={{ color: "#f7f5ef" }}
             contentStyle={tooltipStyle}
             labelFormatter={() => ''}
             formatter={(value, name) => [

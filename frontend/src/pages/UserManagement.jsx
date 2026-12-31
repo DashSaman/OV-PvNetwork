@@ -712,33 +712,16 @@ const UserManagement = () => {
       <div className="search-pagination-controls">
         <div className="search-container">
           <FiSearch className="search-icon" />
-          <input type="text" placeholder={t("ui.5fffed8775b0")} value={searchTerm} onChange={handleSearchChange} className="search-input" />
+          <input type="text" aria-label={t("ui.5fffed8775b0")} placeholder={t("ui.5fffed8775b0")} value={searchTerm} onChange={handleSearchChange} className="search-input" />
         </div>
 
-        <div style={{
-          minWidth: '230px',
-          flex: '0 1 260px'
-        }}>
+        <div className="pv-user-sort">
           {/* PVNETWORK_USER_SORT_I18N_V1 */}
           <select
             value={sortMode}
             onChange={handleSortChange}
             aria-label={t('userSort.label', 'Sort users')}
             title={t('userSort.label', 'Sort users')}
-            dir="rtl"
-            style={{
-              width: '100%',
-              height: '46px',
-              padding: '0 14px',
-              borderRadius: '12px',
-              border: '1px solid rgba(0, 229, 255, 0.60)',
-              background: '#09182a',
-              color: '#e7f4ff',
-              outline: 'none',
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-              fontSize: '14px'
-            }}
           >
             <option value="newest">{t('userSort.newest', 'Newest accounts')}</option>
 

@@ -57,7 +57,7 @@ for (const language of languages) {
 
     try {
       await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded', timeout: 10000 });
-      const dashboardBox = page.locator('.ov-metric-box').filter({ hasText: /Online Users/i }).first();
+      const dashboardBox = page.locator('.ov-metric-box').filter({ hasText: language === 'fa' ? 'کاربران آنلاین' : 'Online Users' }).first();
       await dashboardBox.waitFor({ state: 'visible', timeout: 5000 });
       await page.waitForTimeout(300);
       const dashboardValue = (await dashboardBox.locator('strong').textContent())?.trim();

@@ -53,9 +53,11 @@ try{
   // Error/empty lists are distinct non-success paths; sample them in both languages/themes.
   if(width===widths[0]&&zoom===1)for(const failure of ['empty','failed']){
    mode=failure;const before=requests.length;await open();
-   await page.waitForFunction(()=>!document.querySelector('#node-select')&&document.querySelector('.modal form p'));
-   await page.locator('.modal .btn-success').click();
-   await page.locator('.modal .error-message').waitFor({state:'visible'});
+   const failed=failure==='failed';
+   await page.locator(failed?'.modal .error-message[role="alert"]':'.modal .node-list-empty[role="status"]').waitFor({state:'visible'});
+   if(await page.locator('#node-select').count()||!await page.locator('.modal .btn-success').isDisabled())throw new Error('Unavailable download still enabled');
+   await page.locator('.modal form').evaluate(form=>form.requestSubmit());
+   if(await page.locator('.modal .error-message').count()!==Number(failed))throw new Error('Empty and failed lists must have distinct messages');
    if(requests.length!==before)throw new Error('Unavailable node list sent a profile request');
    await page.locator('.modal .btn-secondary').click();mode='success';
   }

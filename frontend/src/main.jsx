@@ -14,6 +14,9 @@ import './page-hardening.css'
 import './vengeance-skin.css'
 import './manual-accessibility.css'
 import './light-theme.css'
+import '@fontsource-variable/manrope'
+import '@fontsource-variable/vazirmatn'
+import './pvnetwork.css'
 import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { languageReady } from './i18n';

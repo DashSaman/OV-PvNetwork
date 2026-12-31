@@ -3,6 +3,11 @@ import { t } from "../i18n";
 import { useEffect, useMemo, useState } from 'react';
 import apiClient from '../services/api';
 import OpenVpnTunnelControls from '../components/OpenVpnTunnelControls';
+const metricLabels = {
+  users_total: 'totalUsers', users_active: 'activeUsers', users_expired: 'opsExpiredUsers',
+  online_sessions: 'opsOnlineSessions', nodes_total: 'nodesTotal', nodes_healthy: 'healthy',
+  nodes_degraded: 'degraded', nodes_offline: 'offline', allocated_bytes: 'opsAllocated', used_bytes: 'opsUsed',
+};
 const gb = value => `${(Number(value || 0) / 1073741824).toFixed(2)} GB`;
 function UsageChart({
   rows
@@ -27,7 +32,7 @@ function UsageChart({
       overflow: 'visible'
     }}>
         {[0, 25, 50, 75, 100].map(y => <line key={y} x1="0" x2="100" y1={y} y2={y} stroke="rgba(255,255,255,.12)" strokeWidth=".4" />)}
-        <polyline points={points} fill="none" stroke="#ff7a1a" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        <polyline points={points} fill="none" stroke="var(--chart-down-stroke)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
       </svg>
       <div style={{
       display: 'flex',
@@ -173,7 +178,7 @@ export default function OperationsCenter() {
       <div className="view-header">
         <h2>{t("ui.b1cb39bcd857")}</h2>
         <button className="btn" disabled={loading || busy} onClick={load}>
-          {t('retry', 'Refresh')}
+          {t('refresh')}
         </button>
       </div>
 
@@ -186,10 +191,10 @@ export default function OperationsCenter() {
         </button>
       </div>}
 
-      <div className="stats-grid">
+      <div className="stats-grid pv-ops-stats">
         {Object.entries(dashboard).map(([key, value]) => <div className="user-stat-card" key={key}>
-            <b>{key}</b>
-            <span>
+            <b>{Object.hasOwn(metricLabels, key) ? t(metricLabels[key]) : key.replaceAll('_', ' ')}</b>
+            <span dir="ltr">
               {key.includes('bytes') ? gb(value) : value}
             </span>
           </div>)}
@@ -198,18 +203,22 @@ export default function OperationsCenter() {
       <div className="monitor-form">
         <h3>{t("ui.034b82bdc12b")}</h3>
         <textarea placeholder={t("ui.bfe22ef374a6")} value={uuids} onChange={e => setUuids(e.target.value)} />
-        <button className="btn" disabled={busy} onClick={() => bulk('activate')}>{t("ui.ef4d6437d48e")}</button>
-        <button className="btn" disabled={busy} onClick={() => bulk('deactivate')}>{t("ui.0764958e2c62")}</button>
-        <button className="btn" disabled={busy} onClick={() => bulk('reset_usage')}>{t("ui.dba0fc8f63c2")}</button>
+        <div className="pv-bulk-actions">
+          <button className="btn btn-secondary" disabled={busy} onClick={() => bulk('activate')}>{t("ui.ef4d6437d48e")}</button>
+          <button className="btn btn-danger" disabled={busy} onClick={() => bulk('deactivate')}>{t("ui.0764958e2c62")}</button>
+          <button className="btn btn-danger" disabled={busy} onClick={() => bulk('reset_usage')}>{t("ui.dba0fc8f63c2")}</button>
+        </div>
 
         <div className="monitor-grid">
           <input placeholder={t("ui.60b232562abe")} value={source} onChange={e => setSource(e.target.value)} />
           <input placeholder={t("ui.1aacb73fc2d2")} value={target} onChange={e => setTarget(e.target.value)} />
         </div>
 
-        <button className="btn" disabled={busy} onClick={transfer}>{t("ui.612914956f66")}</button>
-        <button className="btn" disabled={busy} onClick={() => autoRebalance(false)}>{t("ui.00e1ef95fbbe")}</button>
-        <button className="btn" disabled={busy} onClick={() => autoRebalance(true)}>{t("ui.4a743eafdae7")}</button>
+        <div className="pv-bulk-actions">
+          <button className="btn btn-secondary" disabled={busy} onClick={transfer}>{t("ui.612914956f66")}</button>
+          <button className="btn" disabled={busy} onClick={() => autoRebalance(false)}>{t("ui.00e1ef95fbbe")}</button>
+          <button className="btn btn-danger" disabled={busy} onClick={() => autoRebalance(true)}>{t("ui.4a743eafdae7")}</button>
+        </div>
 
         {rebalance && <pre style={{
         whiteSpace: 'pre-wrap'

@@ -1,7 +1,7 @@
 import { Component, Suspense, useState } from 'react';
 import { changePanelLanguage } from '../i18n';
 import { Outlet, useLocation } from 'react-router-dom';
-import panelLogo from '../../sub_clients/private-network.webp';
+import Brand from '../components/Brand';
 import Sidebar from '../components/Sidebar';
 import MobileNav from '../components/MobileNav';
 import { useAuth } from '../context/AuthContext';
@@ -41,17 +41,7 @@ const DashboardLayout = () => {
       <div className="content-wrapper">
         <header className="main-header">
           <div className="header-logo-container">
-            <div className="pn-admin-brand">
-  <img
-    src={panelLogo}
-    className="pn-admin-logo"
-    alt="Private Network"
-  />
-  <div className="pn-admin-brand-copy">
-    <span className="pn-admin-brand-title">PRIVATE NETWORK</span>
-    <span className="pn-admin-brand-sub">PVNETWORK PANEL</span>
-  </div>
-</div>
+            <Brand />
           </div>
 
           <div className="header-actions">

@@ -1,5 +1,6 @@
 /* PVN-1017 — per-node mini sparkline (recharts, lazy chunk shared with
    the dashboard area chart). Receives per-node download/upload history. */
+import { useId } from 'react';
 import { Area, AreaChart, ResponsiveContainer, Tooltip } from 'recharts';
 
 const fmtBits = value => {
@@ -11,13 +12,14 @@ const fmtBits = value => {
 };
 
 const NodeSparkline = ({ history = [], accent = '#22d3ee' }) => {
+  const fillId = useId();
   const data = history.map((p, i) => ({ i, down: Number(p.down || 0) * 8, up: Number(p.up || 0) * 8 }));
   return (
     <div style={{ width: '100%', height: 56 }} aria-hidden="true">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart accessibilityLayer={false} data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
           <defs>
-            <linearGradient id={'sparkFill-' + accent.replace('#', '')} x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={accent} stopOpacity={0.5} />
               <stop offset="100%" stopColor={accent} stopOpacity={0.03} />
             </linearGradient>
@@ -37,16 +39,16 @@ const NodeSparkline = ({ history = [], accent = '#22d3ee' }) => {
           <Area
             type="monotone"
             dataKey="down"
-            stroke={accent}
+            stroke="var(--chart-down-stroke)"
             strokeWidth={1.6}
-            fill={`url(#sparkFill-${accent.replace('#', '')})`}
+            fill={`url(#${fillId})`}
             isAnimationActive={false}
             dot={false}
           />
           <Area
             type="monotone"
             dataKey="up"
-            stroke="#ff8a2a"
+            stroke="var(--chart-up-stroke)"
             strokeWidth={1.4}
             strokeDasharray="3 2"
             fill="transparent"

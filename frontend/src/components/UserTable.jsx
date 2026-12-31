@@ -208,7 +208,7 @@ const UserTable = ({ ratesByUuid = {},
 
                 <td>
 
-                  <span className={`live-connection-count ${user.is_online ? t("ui.fb41c3496423") : ''}`}>
+                  <span dir="ltr" className={`live-connection-count ${user.is_online ? t("ui.fb41c3496423") : ''}`}>
 
                     {Number(user.online_count || 0)}
 
@@ -252,7 +252,7 @@ const UserTable = ({ ratesByUuid = {},
 
 
                 <td>
-                  {formatTrafficUsage(user.used, user.total)}
+                  <bdi dir="ltr">{formatTrafficUsage(user.used, user.total)}</bdi>
                 </td>
 
 
@@ -273,7 +273,7 @@ const UserTable = ({ ratesByUuid = {},
 
 
                 <td style={{
-            textAlign: 'right',
+            textAlign: 'start',
             display: 'flex',
             alignItems: 'center',
             gap: '8px'
@@ -344,19 +344,9 @@ const UserTable = ({ ratesByUuid = {},
                     AnyConnect
                   </button>
 
-                  <button className="icon-btn btn-copy" title={t('copySubscriptionLink', 'Copy Link')} onClick={() => handleCopyLink(user)} style={{
-              background: 'none',
-              border: 'none',
-              padding: 0,
-              marginLeft: 6,
-              cursor: 'pointer'
-            }}>
-
-                    <FiCopy style={{
-                fontSize: 20,
-                color: '#90caf9'
-              }} />
-
+                  <button type="button" className="icon-btn btn-copy" title={t('copySubscriptionLink', 'Copy Link')}
+                    aria-label={t('copySubscriptionLink', 'Copy Link')} onClick={() => handleCopyLink(user)}>
+                    <FiCopy size={18} aria-hidden="true" />
                   </button>
 
                 </td>

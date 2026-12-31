@@ -1,8 +1,8 @@
 import { NavLink } from 'react-router-dom';
-import { FiGrid, FiUsers, FiServer, FiSettings, FiShield, FiActivity, FiSliders } from 'react-icons/fi';
+import { FiGrid, FiUsers, FiServer, FiSettings, FiShield, FiActivity, FiSliders, FiUserCheck, FiLayers } from 'react-icons/fi';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
-import panelLogo from '../../sub_clients/private-network.webp';
+import Brand from './Brand';
 const SidebarLink = ({
   to,
   end,
@@ -10,7 +10,7 @@ const SidebarLink = ({
   children
 }) => <li>
     <NavLink to={to} end={end} className="nav-link">
-      <div className="icon-wrapper">{icon}</div>
+      <div className="icon-wrapper" aria-hidden="true">{icon}</div>
       <span>{children}</span>
     </NavLink>
   </li>;
@@ -23,17 +23,7 @@ const Sidebar = () => {
   } = useAuth();
   return <aside className="sidebar">
       <div className="sidebar-header">
-        <div className="pn-admin-brand">
-  <img
-    src={panelLogo}
-    className="pn-admin-logo"
-    alt="Private Network"
-  />
-  <div className="pn-admin-brand-copy">
-    <span className="pn-admin-brand-title">PRIVATE NETWORK</span>
-    <span className="pn-admin-brand-sub">PVNETWORK PANEL</span>
-  </div>
-</div>
+        <Brand />
       </div>
 
       <nav>
@@ -51,7 +41,7 @@ const Sidebar = () => {
           </SidebarLink>
 
           {userRole === 'main_admin' && <>
-              <SidebarLink to="/admins" icon={<FiUsers size={22} />}>
+              <SidebarLink to="/admins" icon={<FiUserCheck size={22} />}>
                 {t('adminManagement')}
               </SidebarLink>
 
@@ -63,7 +53,7 @@ const Sidebar = () => {
                 {t('panelSecurity')}
               </SidebarLink>
 
-              <SidebarLink to="/fleet" icon={<FiServer size={22} />}>
+              <SidebarLink to="/fleet" icon={<FiLayers size={22} />}>
                 {t('fleetManagement')}
               </SidebarLink>
 
