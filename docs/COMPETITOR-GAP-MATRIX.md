@@ -4,6 +4,13 @@ Purpose: prevent useful capabilities discovered in competitor research from disa
 
 > Research must be re-verified against current upstream documentation before claiming parity or implementing a competitor-derived feature. This matrix records known capability families, not a permanent statement that upstream projects never change.
 
+## Live monitoring
+
+| Capability | Comparison source | PVNetwork | Task |
+|---|---|---|---:|
+| Pause, inspect and resume a short traffic window | [Netdata time controls](https://learn.netdata.cloud/docs/dashboards-and-charts/time-controls) | Implemented for the visible session over 30, 60 or 90 seconds. No historical storage added. | PVN-1059 |
+| Show trends, current rates and resource utilisation together | [Grafana series](https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/visualizations/time-series/) and [stat panels](https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/visualizations/stat/) | Local SVG charts, account and session cards, host gauges and per-node API response time. | PVN-1059 |
+
 ## User lifecycle, device control and subscriptions
 
 | Capability | Seen in / comparison source | PVNetwork | Task |
