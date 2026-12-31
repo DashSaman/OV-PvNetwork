@@ -1,6 +1,6 @@
 # PVNetwork v1.0.70 interface candidate · PVN-1058
 
-[فارسی](RELEASE-NOTES-v1.0.70.fa.md) · [Illustrated guide](UI-GUIDE.md#candidate-70)
+[فارسی](RELEASE-NOTES-v1.0.70.fa.md) · [Illustrated guide](UI-GUIDE.md#candidate-70) · [Live verification](DEPLOYMENT-v1.0.70.md)
 
 ## Changes since v1.0.69
 
@@ -26,4 +26,4 @@ node tests/control-contrast.mjs
 
 The local build measured 156,580 gzip bytes across three initial scripts, up 1,478 bytes from v1.0.69. This measurement excludes styles, fonts and lazy chunks. The sign-in renderer is a separate 3,763-byte minified module. The screenshots use simulated data.
 
-This is a review candidate. The published installer pin is unchanged. The UI requires no database migration or VPN restart.
+The main panel runs this version. Public release review remains open and the installer pin is unchanged. The UI requires no database migration or VPN restart.

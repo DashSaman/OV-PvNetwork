@@ -1,6 +1,6 @@
 # PVNetwork
 
-**[v1.0.70 interface preview · PVN-1058](docs/RELEASE-NOTES-v1.0.70.md)** Since v1.0.69, the panel uses the gold shield palette, clearer traffic charts and a compact mobile layout. A missed update now shows the last sample. The sign-in animation is optional. [Desktop and phone screenshots](docs/UI-GUIDE.md#candidate-70)
+**[v1.0.70 interface preview · PVN-1058](docs/RELEASE-NOTES-v1.0.70.md)** Since v1.0.69, the panel uses the gold shield palette, clearer traffic charts and a compact mobile layout. A missed update now shows the last sample. The sign-in animation is optional. [Desktop and phone screenshots](docs/UI-GUIDE.md#candidate-70) · [Verified panel deployment](docs/DEPLOYMENT-v1.0.70.md)
 
 **[v1.0.69 candidate · PVN-1057](docs/RELEASE-NOTES-v1.0.69.md)** Compared with v1.0.68, native nodes now persist counters without reading the whole history every second. Compatible panels refresh up to 100 connections per request. Existing agents can keep using the single-session endpoint. [Monitoring guide and screenshots](docs/UI-GUIDE.md#candidate-68)
 
