@@ -77,6 +77,34 @@ class PanelRuntimeTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(set(visible), {"owner": {"a", "b"}, "alice": {"a"}, "bob": {"b"}}[actor["username"]])
             self.assertEqual(set(setting._dashboard_live_cache["data"]["presence"]["counts_by_uuid"]), {"a", "b"})
 
+    async def test_dashboard_times_existing_status_call_and_keeps_controller_identity(self):
+        node = dict(id=1, name="Test", address="node.example.invalid", port=9090, key="fixture",
+                    tunnel_address=None, protocol="udp", ovpn_port=1194, enabled=True)
+        specs = [node, {**node, "id": 2, "enabled": False}, {**node, "id": 3}]
+        replies = [{"id": 9, "name": "untrusted", "api_latency_ms": -50,
+                    "_sample_mono": -1, "rx_bytes": 100, "tx_bytes": 250}, {}]
+        with patch.object(setting, "_dashboard_nodes", return_value=specs), patch.object(
+            live_presence, "get_display_live_presence", AsyncMock(return_value={})
+        ), patch("backend.node.requests.NodeRequests") as factory, patch.dict(
+            setting._dashboard_rate_state, {}, clear=True
+        ):
+            clients = {node["address"]: Mock(), "offline.example.invalid": Mock()}
+            for client, reply in zip(clients.values(), replies):
+                client.get_node_info.return_value = reply
+            factory.side_effect = lambda **kw: clients[kw["address"]]
+            specs[2]["address"] = "offline.example.invalid"
+            result = await setting._collect_dashboard()
+            self.assertEqual(factory.call_count, 2)
+            for client in clients.values():
+                client.get_node_info.assert_called_once_with()
+            online, disabled, unreachable = result["nodes"]
+            self.assertEqual((online["id"], online["name"]), (1, "Test"))
+            self.assertGreaterEqual(online["api_latency_ms"], 0)
+            self.assertNotIn("_sample_mono", online)
+            for other in (disabled, unreachable):
+                self.assertFalse(other["available"])
+                self.assertNotIn("api_latency_ms", other)
+
     async def test_dashboard_retry_after_error_does_not_cache_failure(self):
         with patch("backend.db.engine.sessionLocal", self.Session), patch.dict(
             setting._dashboard_live_cache, {}, clear=True

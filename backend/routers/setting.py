@@ -169,7 +169,7 @@ async def _collect_dashboard():
                 "enabled": False,
             }
 
-        info = NodeRequests(
+        client = NodeRequests(
             address=spec["address"],
             port=spec["port"],
             api_key=spec["key"],
@@ -177,7 +177,10 @@ async def _collect_dashboard():
             protocol=spec["protocol"],
             ovpn_port=spec["ovpn_port"],
             set_new_setting=False,
-        ).get_node_info()
+        )
+        started = time.monotonic()
+        info = client.get_node_info()
+        sampled = time.monotonic()
 
         if not info:
             return {
@@ -188,16 +191,15 @@ async def _collect_dashboard():
             }
 
         return {
+            **info,
             "id": spec["id"],
             "name": spec["name"],
             "available": True,
             "enabled": True,
-
-            # Timestamp belongs to THIS node response,
-            # not to the slowest node in asyncio.gather.
-            "_sample_mono": time.monotonic(),
-
-            **info,
+            # Measure the existing status call, including HTTP/TLS and decoding.
+            # A sibling taking longer must not skew this node's counter window.
+            "_sample_mono": sampled,
+            "api_latency_ms": round((sampled - started) * 1000, 1),
         }
 
     from backend.operations.live_presence import get_display_live_presence

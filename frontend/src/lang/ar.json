@@ -1,4 +1,13 @@
 {
+  "chartApi": "استجابة API",
+  "chartPause": "إيقاف التحديث مؤقتًا",
+  "chartResume": "استئناف التحديث",
+  "chartPaused": "متوقف مؤقتًا",
+  "chartWindow": "نطاق الرسم البياني",
+  "chartInspect": "فحص عينات حركة البيانات",
+  "chartDisk": "القرص",
+  "chartReporting": "ترسل بيانات · {{count}}",
+  "chartUnique": "حسابات فريدة",
   "otpOrRecovery": "رمز المصادقة أو الاسترداد (إذا كان مفعلا)",
   "loginLimited": "محاولات كثيرة. حاول بعد دقيقة.",
   "loginUnavailable": "تعذر تسجيل الدخول. تحقق من اتصالك وحاول مجددا.",

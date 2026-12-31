@@ -1,97 +1,85 @@
-/* PVN-1016 — professional live traffic chart (recharts, lazy-loaded chunk).
-   Replaces the hand-rolled dashboard SVG with gradient areas, a live tooltip
-   and smooth animation; receives the same `history` array the old chart used. */
+import { memo, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { closest, rate, series } from '../utils/trafficSeries.mjs';
 
-const fmtBits = value => {
-  const bits = Math.max(0, Number(value || 0));
-  if (bits >= 1e9) return (bits / 1e9).toFixed(2) + ' Gbps';
-  if (bits >= 1e6) return (bits / 1e6).toFixed(1) + ' Mbps';
-  if (bits >= 1e3) return (bits / 1e3).toFixed(0) + ' Kbps';
-  return Math.round(bits) + ' bps';
-};
+const ticks = [0, 1, 2, 3, 4];
+const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
 
-const LiveAreaChart = ({ history = [] }) => {
+function TrafficLines({ plot, id }) {
+  return <svg className="pv-lines" viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
+    {['down', 'up'].map(key => (
+      <g key={key} style={{ color: 'var(--chart-' + key + '-stroke)' }}>
+        <defs>
+          <linearGradient id={id + key} x2="0" y2="1">
+            <stop stopColor="currentColor" stopOpacity=".4" />
+            <stop offset="1" stopColor="currentColor" stopOpacity=".025" />
+          </linearGradient>
+        </defs>
+        <path d={plot[key].fill} fill={'url(#' + id + key + ')'} />
+        <path d={plot[key].line} stroke="currentColor" fill="none" strokeWidth="2.4"
+          strokeDasharray={key === 'up' ? '6 4' : undefined} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      </g>
+    ))}
+  </svg>;
+}
+const Lines = memo(TrafficLines);
+
+function LiveAreaChart({ history, seconds }) {
   const { t } = useTranslation();
-  const data = (history.length ? history : [{ down: 0, up: 0, at: 0 }]).map((p, i) => ({
-    i,
-    down: Number(p.down || 0) * 8,
-    up: Number(p.up || 0) * 8,
-  }));
-
-  const tooltipStyle = {
-    background: 'rgba(13, 16, 23, 0.94)',
-    border: '1px solid rgba(148, 163, 184, 0.25)',
-    borderRadius: 12,
-    fontSize: 12,
-    color: '#f2f3f7',
-    boxShadow: '0 12px 32px rgba(0,0,0,.45)',
+  const id = useId();
+  const plot = useMemo(() => series(history, seconds), [history, seconds]);
+  const { points, x, y, top } = plot;
+  const [cursor, setCursor] = useState(null);
+  const last = points.at(-1);
+  const index = cursor === null ? points.length - 1 : closest(points, cursor);
+  const point = points[index];
+  const percent = point ? x(point) / 10 : 0;
+  const inspect = e => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const pos = (e.clientX - rect.left) / rect.width;
+    const time = last.at - (1 - pos) * seconds * 1000;
+    const nearest = points[closest(points, time)];
+    setCursor(Math.abs(nearest.at - time) > 1600 ? null : nearest.at);
   };
-
-  return (
-    <div className="ov-chart-wrap" dir="ltr" style={{ width: '100%', height: 200 }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 10, right: 8, bottom: 0, left: 0 }}>
-          <defs>
-            <linearGradient id="pvDownFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--chart-down-stroke)" stopOpacity={0.34} />
-              <stop offset="100%" stopColor="var(--chart-down-stroke)" stopOpacity={0.04} />
-            </linearGradient>
-            <linearGradient id="pvUpFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--chart-up-stroke)" stopOpacity={0.22} />
-              <stop offset="100%" stopColor="var(--chart-up-stroke)" stopOpacity={0.04} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid vertical={false} stroke="var(--border-color)" strokeDasharray="3 5" />
-          <XAxis dataKey="i" hide />
-          <YAxis
-            width={86}
-            tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
-            tickFormatter={fmtBits}
-            axisLine={false}
-            tickLine={false}
-          />
-          <Tooltip
-            itemStyle={{ color: "#f7f5ef" }}
-            contentStyle={tooltipStyle}
-            labelFormatter={() => ''}
-            formatter={(value, name) => [
-              fmtBits(value),
-              name === 'down' ? t('ui.e2ff93e8b816', 'Download') : t('ui.92dcf820e9f9', 'Upload'),
-            ]}
-          />
-          <Area
-            type="monotone"
-            dataKey="down"
-            stroke="var(--chart-down-stroke, #22d3ee)"
-            strokeWidth={2}
-            fill="url(#pvDownFill)"
-            isAnimationActive={false}
-            dot={false}
-          />
-          <Area
-            type="monotone"
-            dataKey="up"
-            stroke="var(--chart-up-stroke, #ff8a2a)"
-            strokeDasharray="6 4"
-            strokeWidth={2}
-            fill="url(#pvUpFill)"
-            isAnimationActive={false}
-            dot={false}
-          />
-        </AreaChart>
-      </ResponsiveContainer>
+  const description = point && [clock.format(point.at), t('ui.e2ff93e8b816'), rate(point.down),
+    t('ui.92dcf820e9f9'), rate(point.up)].join(' · ');
+  return <div className="ov-chart-wrap" dir="ltr">
+    <div className="pv-plot">
+      {ticks.map(n => <div key={n} className="pv-ruler" style={{ top: n * 25 + '%' }}>
+        <span>{rate((4 - n) * top / 4).replace(/\.0+ /, ' ')}</span>
+      </div>)}
+      {ticks.map(n => <span key={n} className="pv-tick" style={{ left: n * 25 + '%' }}>
+        {n === 4 ? (last ? clock.format(last.at) : '—') : '−' + ((4 - n) * seconds / 4) + ' s'}
+      </span>)}
+      <Lines plot={plot} id={id} />
+      {point && <>
+        <div className="pv-cursor" data-inspect={cursor !== null} aria-hidden="true" style={{ left: percent + '%' }}>
+          <i style={{ top: y(point.down) / 2 + '%' }} />
+          <i style={{ top: y(point.up) / 2 + '%' }} />
+        </div>
+        <div className="pv-scrubber" role="slider" tabIndex={0} aria-label={t('chartInspect')}
+          aria-valuemin={1} aria-valuemax={points.length} aria-valuenow={index + 1} aria-valuetext={description}
+          onPointerMove={inspect} onPointerDown={inspect}
+          onPointerLeave={e => { if (e.pointerType === 'mouse') setCursor(null); }}
+          onPointerCancel={() => setCursor(null)} onBlur={() => setCursor(null)}
+          onFocus={e => { if (e.currentTarget.matches(':focus-visible')) setCursor(last.at); }}
+          onKeyDown={e => {
+            if (e.key === 'Escape') { setCursor(null); return; }
+            const next = { ArrowRight: index + 1, ArrowUp: index + 1, ArrowLeft: index - 1, ArrowDown: index - 1,
+              Home: 0, End: points.length - 1, PageUp: index + 10, PageDown: index - 10 }[e.key];
+            if (typeof next !== 'number') return;
+            e.preventDefault();
+            setCursor(points[Math.min(points.length - 1, Math.max(0, next))].at);
+          }} />
+        {cursor !== null && <div className="pv-chart-tip" aria-hidden="true"
+          style={percent < 50 ? { left: percent + '%', marginLeft: 8 } : { right: 100 - percent + '%', marginRight: 8 }}>
+          <b>{clock.format(point.at)}</b>
+          <span>↓ {rate(point.down)}</span><span>↑ {rate(point.up)}</span>
+        </div>}
+      </>}
+      {!point && <span className="pv-no-data">{t('dashboardWaiting')}</span>}
     </div>
-  );
-};
+  </div>;
+}
 
-export default LiveAreaChart;
+export default memo(LiveAreaChart);

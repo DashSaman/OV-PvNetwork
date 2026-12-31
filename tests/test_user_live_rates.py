@@ -31,12 +31,14 @@ class UserLiveRatesTests(unittest.TestCase):
         self.assertIn('pv-speed-down', table)
         self.assertIn('pv-speed-up', table)
 
-    def test_chart_is_lazy_and_recharts(self):
+    def test_chart_is_lazy_and_interactive_without_a_chart_runtime(self):
         page = (ROOT / 'frontend' / 'src' / 'pages' / 'ServerStats.jsx').read_text(encoding='utf-8')
         chart = (ROOT / 'frontend' / 'src' / 'components' / 'LiveAreaChart.jsx').read_text(encoding='utf-8')
         self.assertIn("lazy(() => import('../components/LiveAreaChart')", page)
-        self.assertIn('recharts', chart)
-        self.assertIn('AreaChart', chart)
+        self.assertIn('<svg', chart)
+        self.assertIn('role="slider"', chart)
+        self.assertIn('onKeyDown=', chart)
+        self.assertNotIn('recharts', (ROOT / 'frontend/package.json').read_text(encoding='utf-8'))
 
     def test_speed_chip_styles_exist(self):
         css = (ROOT / 'frontend' / 'src' / 'components' / 'UserTable.css').read_text(encoding='utf-8')

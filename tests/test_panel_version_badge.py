@@ -18,7 +18,7 @@ class PanelVersionBadgeContractTests(unittest.TestCase):
         self.assertIn('panelVersion &&', source)
 
     def test_version_badge_style_exists(self):
-        source = (ROOT / 'frontend/src/pages/ServerStats.jsx').read_text(encoding='utf-8')
+        source = (ROOT / 'frontend/src/pvnetwork.css').read_text(encoding='utf-8')
         self.assertIn('.ov-version-badge {', source)
         self.assertIn('tabular-nums', source)
 

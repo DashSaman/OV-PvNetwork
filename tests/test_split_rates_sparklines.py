@@ -27,8 +27,9 @@ class SplitRatesTests(unittest.TestCase):
     def test_node_sparkline_exists_and_is_lazy(self):
         spark = (ROOT / 'frontend' / 'src' / 'components' / 'NodeSparkline.jsx').read_text(encoding='utf-8')
         page = (ROOT / 'frontend' / 'src' / 'pages' / 'ServerStats.jsx').read_text(encoding='utf-8')
-        self.assertIn('recharts', spark)
-        self.assertIn('AreaChart', spark)
+        self.assertIn('<svg', spark)
+        self.assertIn('plot.down.line', spark)
+        self.assertIn('plot.up.line', spark)
         self.assertIn("lazy(() => import('../components/NodeSparkline')", page)
         self.assertIn('nodeHistoryRef', page)
 
@@ -44,10 +45,13 @@ class ChartUnitsAndDigestTests(unittest.TestCase):
     def test_charts_convert_bytes_to_bits(self):
         chart = (ROOT / 'frontend' / 'src' / 'components' / 'LiveAreaChart.jsx').read_text(encoding='utf-8')
         spark = (ROOT / 'frontend' / 'src' / 'components' / 'NodeSparkline.jsx').read_text(encoding='utf-8')
-        self.assertIn('Number(p.down || 0) * 8', chart)
-        self.assertIn('Number(p.up || 0) * 8', chart)
-        self.assertIn('Number(p.down || 0) * 8', spark)
-        self.assertIn('Number(p.up || 0) * 8', spark)
+        series = (ROOT / 'frontend/src/utils/trafficSeries.mjs').read_text(encoding='utf-8')
+        for component in (chart, spark):
+            self.assertIn('series(history,', component)
+            self.assertIn('trafficSeries.mjs', component)
+        self.assertIn('Number(bytes) || 0) * 8', series)
+        self.assertIn('rate(point.down)', chart)
+        self.assertIn('rate(point.up)', chart)
 
     def test_renewal_alerts_are_daily_digest(self):
         source = (ROOT / 'backend' / 'operations' / 'telegram_monitor.py').read_text(encoding='utf-8')

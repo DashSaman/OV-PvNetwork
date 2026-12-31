@@ -1,4 +1,13 @@
 {
+  "chartApi": "API 応答",
+  "chartPause": "更新を一時停止",
+  "chartResume": "更新を再開",
+  "chartPaused": "一時停止中",
+  "chartWindow": "グラフの期間",
+  "chartInspect": "通信量のサンプルを確認",
+  "chartDisk": "ディスク",
+  "chartReporting": "計測中 · {{count}}",
+  "chartUnique": "重複なし",
   "otpOrRecovery": "認証コードまたはリカバリーコード（有効な場合）",
   "loginLimited": "試行回数が多すぎます。1 分後に再試行してください。",
   "loginUnavailable": "ログインできません。接続を確認して再試行してください。",
