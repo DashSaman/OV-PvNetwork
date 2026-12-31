@@ -72,6 +72,8 @@ Before implementation, record the task and target release here **and commit/push
 
 ### Active release ledger
 
+- `v1.0.71` — [~] `PVN-1059` Give the monitoring dashboard a lightweight, interactive traffic history and restore depth and contrast across both panel themes. Preserve real rates, visibility-aware refresh, keyboard access and owner filtering. Compare browser costs and isolate usage-sampler CPU and memory measurements from VPN latency. Validation and deployment are pending.
+
 - `v1.0.70` — [~] `PVN-1058` Refresh the panel around the existing gold shield, three stars and orbit. Cover sign-in, all admin and reseller routes, dialogs, tables and navigation in both themes and directions. Keep decorative 3D isolated from authentication, provide a static fallback and honor reduced motion. Recheck browser accessibility, layouts and entry cost. The authorized main panel now runs the complete v1.0.70 build. Existing node services and public release pins remain unchanged.
   - 2026-12-31 UTC · [0501eb3](https://github.com/DashSaman/OV-PvNetwork/commit/0501eb3516b8dd8c12fea0851e250baf3fde259e) passed [branch](https://github.com/DashSaman/OV-PvNetwork/actions/runs/52863288592) and [PR](https://github.com/DashSaman/OV-PvNetwork/actions/runs/52863296277) checks. Rehearsed both runtime and PostgreSQL restores. All 33 table counts, account assignments and usage matched. The interface switched atomically without a restart. The approved panel restart returned health in 3.343 seconds. Both health endpoints reported 1.0.70. No 5xx among 92 observed proxy responses. Protected processes held, and the two independent rollback points remain private. [Deployment, tests and limits](docs/DEPLOYMENT-v1.0.70.md). Public promotion remains open.
 
