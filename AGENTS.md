@@ -72,6 +72,8 @@ Before implementation, record the task and target release here **and commit/push
 
 ### Active release ledger
 
+- `v1.0.72` — [~] `PVN-1060` Report swap and checked online accounts, separate current sessions from historical counters, and restore the mobile More menu. Verify role visibility, touch navigation, data freshness and resource usage without changing billing or enforcement. Testing and deployment are pending.
+
 - `v1.0.71` — [~] `PVN-1059` Give the monitoring dashboard a lightweight, interactive traffic history and restore depth and contrast across both panel themes. Preserve real rates, visibility-aware refresh, keyboard access and owner filtering. Compare browser costs and isolate usage-sampler CPU and memory measurements from VPN latency. The authorised panel is running the full v1.0.71 release. The public tag, release and installer promotion remain open.
   - 2026-12-31 UTC · [f91a0d7](https://github.com/DashSaman/OV-PvNetwork/commit/f91a0d7034bd5db9f325408d29179fb7611095a0) passed the [branch](https://github.com/DashSaman/OV-PvNetwork/actions/runs/52873427499) and [PR](https://github.com/DashSaman/OV-PvNetwork/actions/runs/52873434031) checks. Verified 355 runtime files, three links and a separate PostgreSQL restore of 33 tables. A single panel restart reached health in 3.031 seconds. All four nodes reported status latency and subscription links remained available. No 5xx among 164 observed responses. Protected services, identities, assignments and usage continuity held. Rollback remains private and ready. [Deployment](docs/DEPLOYMENT-v1.0.71.md) · [Measurements](docs/PERFORMANCE-v1.0.71.md).
 
